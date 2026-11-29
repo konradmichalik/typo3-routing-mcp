@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 use Composer\Autoload;
 use ShipMonk\ComposerDependencyAnalyser;
+use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
 $rootPath = dirname(__DIR__, 2);
 
@@ -27,6 +28,8 @@ $configuration
         $rootPath.'/Tests/CGL',
         $rootPath.'/Tests/Functional/Fixtures',
     ])
+    // Provides the #[Override] attribute on PHP 8.2, a class that is never referenced by name
+    ->ignoreErrorsOnPackage('symfony/polyfill-php83', [ErrorType::UNUSED_DEPENDENCY])
 ;
 
 return $configuration;
