@@ -101,7 +101,7 @@ final readonly class ToolInvoker
         try {
             return json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw new RuntimeException(sprintf('Route "%s" returned a response with Content-Type "%s" but an unparseable body: %s', $routeName, $contentType, $exception->getMessage()), previous: $exception);
+            throw new RuntimeException(sprintf('Route "%s" returned a response with Content-Type "%s" but an unparseable body: %s', $routeName, $contentType, $exception->getMessage()), code: 1764700201, previous: $exception);
         }
     }
 }
