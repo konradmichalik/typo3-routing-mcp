@@ -125,6 +125,18 @@ Set these via the extension's TYPO3 Extension Configuration (Admin Tools > Setti
 | `bearerTokenEnvName` | `ROUTING_MCP_BEARER_TOKEN` | Name of the process environment variable holding the expected bearer token. |
 | `endpointPath` | `/_mcp` | Request path the middleware listens on. Change this if `/_mcp` collides with something else in your project. |
 
+## 🔒 Security and operations
+
+Read this before exposing routes that change data.
+
+- **Token.** Use a random secret of at least 32 bytes, for example `openssl rand -hex 32`. The extension sets no minimum length. A wrong or missing token is answered with an empty `404`, so the endpoint does not reveal that it exists.
+- **One token, all tools.** The token grants access to every exposed tool. There are no per-tool scopes, so expose only routes you are willing to hand to every holder of the token.
+- **No rate limiting.** `RouteInvoker` skips a route's rate limit, and this extension adds none, neither per tool nor for failed token attempts. Limit requests to the endpoint path at the web server or proxy.
+- **Routes with `BearerTokenAuthenticator`.** The route sees the `Authorization` header of the MCP request. It answers `401` unless its own token is identical to the MCP token, yet `routing:mcp:tools` still lists it as exposed. Routes guarded by a frontend or backend user session, or by a request token, are never exposed.
+- **`outputSchema` and writes.** If a response does not match the route's `#[Returns]` DTO, the SDK reports a tool error although the route has already run. An agent may then retry a non-idempotent call. Keep the DTO in line with what the route returns, or do not declare `#[Returns]` on mutating routes.
+- **Sessions are files.** They live in `var/typo3_routing_mcp/mcp-sessions` and expire after one hour. With several web nodes, use sticky sessions or a shared `var/`.
+- **Sites and languages.** A route restricted to certain sites or languages is listed on every site and answers `404` where it does not apply.
+
 ## 🧑‍💻 Contributing
 
 Please have a look at [`CONTRIBUTING.md`](CONTRIBUTING.md).
