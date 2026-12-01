@@ -134,7 +134,7 @@ Read this before exposing routes that change data.
 - **No rate limiting.** `RouteInvoker` skips a route's rate limit, and this extension adds none, neither per tool nor for failed token attempts. Limit requests to the endpoint path at the web server or proxy.
 - **Routes with `BearerTokenAuthenticator`.** The route sees the `Authorization` header of the MCP request. It answers `401` unless its own token is identical to the MCP token, yet `routing:mcp:tools` still lists it as exposed. Routes guarded by a frontend or backend user session, or by a request token, are never exposed.
 - **`outputSchema` and writes.** If a response does not match the route's `#[Returns]` DTO, the SDK reports a tool error although the route has already run. An agent may then retry a non-idempotent call. Keep the DTO in line with what the route returns, or do not declare `#[Returns]` on mutating routes.
-- **Sessions are files.** They live in `var/typo3_routing_mcp/mcp-sessions` and expire after one hour. With several web nodes, use sticky sessions or a shared `var/`.
+- **Sessions are files.** They live in `typo3_routing_mcp/mcp-sessions` below the TYPO3 var path (`var/` in Composer mode) and expire after one hour. With several web nodes, use sticky sessions or share that directory.
 - **Sites and languages.** A route restricted to certain sites or languages is listed on every site and answers `404` where it does not apply.
 
 ## 🧑‍💻 Contributing
