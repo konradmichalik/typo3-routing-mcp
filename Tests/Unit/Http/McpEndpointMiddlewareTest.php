@@ -126,6 +126,22 @@ final class McpEndpointMiddlewareTest extends TestCase
 
     #[Test]
     #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function listsToolsWithTheExactSerializedShape(): void
+    {
+        $sessionId = $this->sessionIdFrom($this->initialize($this->middleware()));
+        $response = $this->middleware()->process(
+            $this->mcpRequest(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sessionId),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(
+            '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"success","inputSchema":{"type":"object","properties":{}},"description":"Returns a count.","annotations":{"readOnlyHint":true},"outputSchema":{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}},{"name":"echo","inputSchema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]},"description":"Echoes the given id.","annotations":{"readOnlyHint":true}},{"name":"remove","inputSchema":{"type":"object","properties":{}},"description":"Deletes something.","annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true}},{"name":"html-page","inputSchema":{"type":"object","properties":{}},"description":"Answers with HTML.","annotations":{"readOnlyHint":true}}]}}',
+            (string) $response->getBody(),
+        );
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
     public function listsToolAnnotationsWithMethodDerivedHints(): void
     {
         $tools = $this->listTools();
