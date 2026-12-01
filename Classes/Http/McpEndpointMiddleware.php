@@ -13,11 +13,8 @@ declare(strict_types=1);
 
 namespace KonradMichalik\Typo3RoutingMcp\Http;
 
-use Closure;
-use KonradMichalik\Typo3RoutingMcp\Mcp\{ToolCatalog, ToolInvoker};
-use Mcp\Capability\Registry\ReferenceHandler;
-use Mcp\Schema\Result\CallToolResult;
-use Mcp\Schema\ToolAnnotations;
+use KonradMichalik\Typo3RoutingMcp\Mcp\{RouteToolHandler, ToolCatalog, ToolInvoker};
+use Mcp\Schema\{Tool, ToolAnnotations};
 use Mcp\Server;
 use Mcp\Server\Session\FileSessionStore;
 use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
@@ -40,8 +37,8 @@ use function is_string;
  * then builds a fresh mcp/sdk Server per request from ToolCatalog::list() and
  * runs it through StreamableHttpTransport.
  *
- * Built fresh every request — not cached — because each registered tool's closure
- * captures the CURRENT request; only the FileSessionStore's directory must stay
+ * Built fresh every request — not cached — because each registered tool handler
+ * holds the CURRENT request; only the FileSessionStore's directory must stay
  * identical across requests (see docs/superpowers/specs/
  * 2026-07-29-mcpendpointmiddleware-design.md §1a/§3).
  *
@@ -124,44 +121,23 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
             ));
 
         foreach ($this->toolCatalog->list() as $tool) {
-            $inputSchema = $tool->inputSchema;
-            if ([] === $inputSchema['properties']) {
-                $inputSchema['properties'] = (object) [];
-            }
-
-            $builder->addTool(
-                handler: $this->toolHandler($tool->name, $tool->routeName, $request),
-                name: $tool->name,
-                description: $tool->description,
-                inputSchema: $inputSchema,
-                annotations: new ToolAnnotations(
-                    readOnlyHint: $tool->readOnly,
-                    destructiveHint: $tool->destructive,
-                    idempotentHint: $tool->idempotent,
+            $builder->add(
+                new Tool(
+                    name: $tool->name,
+                    title: null,
+                    inputSchema: $tool->inputSchema,
+                    description: $tool->description,
+                    annotations: new ToolAnnotations(
+                        readOnlyHint: $tool->readOnly,
+                        destructiveHint: $tool->destructive,
+                        idempotentHint: $tool->idempotent,
+                    ),
+                    outputSchema: $tool->outputSchema,
                 ),
-                outputSchema: $tool->outputSchema,
+                new RouteToolHandler($this->toolInvoker, $tool->name, $tool->routeName, $request),
             );
         }
 
         return $builder->build();
-    }
-
-    /**
-     * Bound to ReferenceHandler's own class scope so ReferenceHandler::handle()
-     * invokes this closure directly with the raw arguments array instead of
-     * reflecting its parameters and matching them by name — the same bypass
-     * mcp/sdk's own ExplicitElementLoader uses for handlers of this shape (see
-     * design doc §1b).
-     */
-    private function toolHandler(string $toolName, string $routeName, ServerRequestInterface $request): Closure
-    {
-        $invoker = $this->toolInvoker;
-        $closure = static function (array $arguments) use ($invoker, $toolName, $routeName, $request): CallToolResult {
-            unset($arguments['_session'], $arguments['_request']);
-
-            return $invoker->invoke($toolName, $routeName, $arguments, $request);
-        };
-
-        return Closure::bind($closure, null, ReferenceHandler::class);
     }
 }
