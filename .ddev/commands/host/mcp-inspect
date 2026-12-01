@@ -25,11 +25,11 @@ else
 fi
 
 if [ "$cli_mode" -eq 1 ]; then
-    npx --yes @modelcontextprotocol/inspector --cli --transport http --server-url "$url" --method tools/list "${header_args[@]}"
+    npx --yes @modelcontextprotocol/inspector@2.17.0 --cli --transport http --server-url "$url" --method tools/list "${header_args[@]}"
 else
     # DANGEROUSLY_OMIT_AUTH: drop the Inspector proxy's own session-token handshake
     # (local dev-only tool against a dev-only server) so the UI's Connect button is
     # never blocked on it — matches typo3-ai-mate's own mcp-inspect command.
     DANGEROUSLY_OMIT_AUTH=true \
-        npx --yes @modelcontextprotocol/inspector --transport http --server-url "$url" "${header_args[@]}"
+        npx --yes @modelcontextprotocol/inspector@2.17.0 --transport http --server-url "$url" "${header_args[@]}"
 fi

@@ -56,10 +56,10 @@ ddev cgl sca:php
 ## Run tests
 
 ```bash
-# All tests
+# Unit and functional tests
 ddev composer test
 
-# All tests with code coverage
+# Unit tests with code coverage
 ddev composer test:coverage
 ```
 

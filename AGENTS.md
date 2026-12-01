@@ -48,12 +48,12 @@ The EditorConfig step needs `.git` visible in the container. After `git init`, r
 ## Testing
 
 ```bash
-ddev composer test             # unit tests, no coverage
+ddev composer test             # unit and functional tests, no coverage
 ddev composer test:coverage    # unit tests with coverage (pcov, no Xdebug needed)
-ddev composer test:functional  # functional tests, need the DB environment
+ddev composer test:functional  # functional tests only, need the DB environment (typo3Database* variables, or typo3DatabaseDriver=pdo_sqlite)
 ```
 
-`phpunit.xml` bootstraps `Tests/Unit/UnitTestsBootstrap.php`, which initializes the TYPO3 `Environment` once per process, and registers `konradmichalik/ttt` as PHPUnit extension. `phpunit.functional.xml` does not register it.
+`Tests/Functional/Http/McpEndpointTest` sends real requests to `/_mcp` through the frontend middleware stack with the sitepackage fixture, so SDK bumps that change protocol behaviour fail there. `phpunit.xml` bootstraps `Tests/Unit/UnitTestsBootstrap.php`, which initializes the TYPO3 `Environment` once per process, and registers `konradmichalik/ttt` as PHPUnit extension. `phpunit.functional.xml` does not register it.
 
 CI runs PHPUnit through a reusable workflow on PHP 8.2 to 8.6, TYPO3 13.4 and 14.3, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
 
