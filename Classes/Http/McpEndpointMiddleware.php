@@ -13,17 +13,17 @@ declare(strict_types=1);
 
 namespace KonradMichalik\Typo3RoutingMcp\Http;
 
-use Closure;
-use KonradMichalik\Typo3RoutingMcp\Mcp\{ToolCatalog, ToolInvoker};
-use Mcp\Capability\Registry\ReferenceHandler;
-use Mcp\Schema\Result\CallToolResult;
-use Mcp\Schema\ToolAnnotations;
+use Composer\InstalledVersions;
+use KonradMichalik\Typo3RoutingMcp\Mcp\{RouteToolHandler, ToolCatalog, ToolInvoker};
+use Mcp\Schema\{Tool, ToolAnnotations};
 use Mcp\Server;
 use Mcp\Server\Session\FileSessionStore;
-use Mcp\Server\Transport\Http\Middleware\{CorsMiddleware, ProtocolVersionMiddleware};
+use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
+use OutOfBoundsException;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Log\LoggerInterface;
 use Throwable;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Core\Environment;
@@ -39,10 +39,9 @@ use function is_string;
  * then builds a fresh mcp/sdk Server per request from ToolCatalog::list() and
  * runs it through StreamableHttpTransport.
  *
- * Built fresh every request — not cached — because each registered tool's closure
- * captures the CURRENT request; only the FileSessionStore's directory must stay
- * identical across requests (see docs/superpowers/specs/
- * 2026-07-29-mcpendpointmiddleware-design.md §1a/§3).
+ * Built fresh every request, not cached, because each registered tool handler
+ * holds the CURRENT request; only the FileSessionStore's directory must stay
+ * identical across requests.
  *
  * @internal
  *
@@ -51,6 +50,8 @@ use function is_string;
 final readonly class McpEndpointMiddleware implements MiddlewareInterface
 {
     private const DEFAULT_PATH = '/_mcp';
+    private const PACKAGE_NAME = 'konradmichalik/typo3-routing-mcp';
+    private const UNKNOWN_VERSION = 'unknown';
 
     private const INSTRUCTIONS = <<<'TXT'
         This server exposes project-specific domain routes as MCP tools — each tool
@@ -71,6 +72,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         private ToolCatalog $toolCatalog,
         private ToolInvoker $toolInvoker,
         private ExtensionConfiguration $extensionConfiguration,
+        private LoggerInterface $logger,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -86,7 +88,8 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         $server = $this->buildServer($request);
         $transport = new StreamableHttpTransport(
             request: $request,
-            middleware: [new CorsMiddleware(), new ProtocolVersionMiddleware()],
+            logger: $this->logger,
+            middleware: [new PassthroughMiddleware()],
         );
 
         return $server->run($transport)->withHeader('Cache-Control', 'no-store');
@@ -110,54 +113,44 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         return self::DEFAULT_PATH;
     }
 
+    private function version(): string
+    {
+        try {
+            return InstalledVersions::getPrettyVersion(self::PACKAGE_NAME) ?? self::UNKNOWN_VERSION;
+        } catch (OutOfBoundsException) {
+            // Not in Composer's installed metadata, e.g. a classic-mode (TER) install.
+            return self::UNKNOWN_VERSION;
+        }
+    }
+
     private function buildServer(ServerRequestInterface $request): Server
     {
         $builder = Server::builder()
-            ->setServerInfo('TYPO3 Routing MCP', '1.0.0')
+            ->setServerInfo('TYPO3 Routing MCP', $this->version())
             ->setInstructions(self::INSTRUCTIONS)
+            ->setLogger($this->logger)
             ->setSession(sessionStore: new FileSessionStore(
                 Environment::getVarPath().'/typo3_routing_mcp/mcp-sessions',
             ));
 
         foreach ($this->toolCatalog->list() as $tool) {
-            $inputSchema = $tool->inputSchema;
-            if ([] === $inputSchema['properties']) {
-                $inputSchema['properties'] = (object) [];
-            }
-
-            $builder->addTool(
-                handler: $this->toolHandler($tool->routeName, $request),
-                name: $tool->name,
-                description: $tool->description,
-                inputSchema: $inputSchema,
-                annotations: new ToolAnnotations(
-                    readOnlyHint: $tool->readOnly,
-                    destructiveHint: $tool->destructive,
-                    idempotentHint: $tool->idempotent,
+            $builder->add(
+                new Tool(
+                    name: $tool->name,
+                    title: null,
+                    inputSchema: $tool->inputSchema,
+                    description: $tool->description,
+                    annotations: new ToolAnnotations(
+                        readOnlyHint: $tool->readOnly,
+                        destructiveHint: $tool->destructive,
+                        idempotentHint: $tool->idempotent,
+                    ),
+                    outputSchema: $tool->outputSchema,
                 ),
-                outputSchema: $tool->outputSchema,
+                new RouteToolHandler($this->toolInvoker, $tool->name, $tool->routeName, $request),
             );
         }
 
         return $builder->build();
-    }
-
-    /**
-     * Bound to ReferenceHandler's own class scope so ReferenceHandler::handle()
-     * invokes this closure directly with the raw arguments array instead of
-     * reflecting its parameters and matching them by name — the same bypass
-     * mcp/sdk's own ExplicitElementLoader uses for handlers of this shape (see
-     * design doc §1b).
-     */
-    private function toolHandler(string $routeName, ServerRequestInterface $request): Closure
-    {
-        $invoker = $this->toolInvoker;
-        $closure = static function (array $arguments) use ($invoker, $routeName, $request): CallToolResult {
-            unset($arguments['_session'], $arguments['_request']);
-
-            return $invoker->invoke($routeName, $arguments, $request);
-        };
-
-        return Closure::bind($closure, null, ReferenceHandler::class);
     }
 }

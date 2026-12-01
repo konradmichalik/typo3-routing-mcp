@@ -17,6 +17,7 @@ use KonradMichalik\Typo3Routing\Attribute\{Authenticate, RequireRequestToken, Ro
 use KonradMichalik\Typo3Routing\Authentication\{BackendUserAuthenticator, FrontendUserAuthenticator};
 use KonradMichalik\Typo3Routing\Routing\RouteControllerInterface;
 use KonradMichalik\Typo3RoutingMcp\Attribute\McpTool;
+use Psr\Http\Message\UploadedFileInterface;
 use TYPO3\CMS\Core\Http\JsonResponse;
 
 /**
@@ -55,6 +56,20 @@ final class McpToolExcludedController implements RouteControllerInterface
     #[Authenticate(FrontendUserAuthenticator::class)]
     #[RequireRequestToken]
     public function bothGuarded(): JsonResponse
+    {
+        return new JsonResponse(['ok' => true]);
+    }
+
+    #[Route(path: '/api/mcptool/upload-required', methods: ['POST'], name: 'mcptool_upload_required')]
+    #[McpTool]
+    public function uploadRequired(UploadedFileInterface $file): JsonResponse
+    {
+        return new JsonResponse(['ok' => true]);
+    }
+
+    #[Route(path: '/api/mcptool/upload-optional', methods: ['POST'], name: 'mcptool_upload_optional')]
+    #[McpTool]
+    public function uploadOptional(?UploadedFileInterface $file = null): JsonResponse
     {
         return new JsonResponse(['ok' => true]);
     }
