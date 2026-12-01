@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace KonradMichalik\Typo3RoutingMcp\Mcp;
 
 use KonradMichalik\Typo3Routing\OpenApi\JsonSchemaMapper;
+use KonradMichalik\Typo3Routing\Routing\ArgumentConstraints;
 
+use function array_intersect_key;
 use function in_array;
 
 /**
@@ -35,12 +37,14 @@ final readonly class InputSchemaFactory
     ) {}
 
     /**
-     * @param list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}> $arguments
-     * @param array<string, string>                                                                                          $requirements
+     * @param list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed, min?: int|float, max?: int|float, minLength?: int, maxLength?: int}> $arguments
+     * @param array<string, string>                                                                                                                                                              $requirements
+     * @param array<string, string>                                                                                                                                                              $descriptions
+     * @param bool                                                                                                                                                                               $utf8         whether the route matches in UTF-8 mode, see RouteRegistry::routeNeedsUtf8()
      *
      * @return array{type: 'object', properties: array<string, mixed>, required?: list<string>}
      */
-    public function build(array $arguments, array $requirements): array
+    public function build(array $arguments, array $requirements, array $descriptions = [], bool $utf8 = false): array
     {
         $properties = [];
         $required = [];
@@ -50,7 +54,7 @@ final readonly class InputSchemaFactory
                 continue;
             }
 
-            $properties[$argument['name']] = $this->propertyFor($argument, $requirements);
+            $properties[$argument['name']] = $this->propertyFor($argument, $requirements, $descriptions[$argument['name']] ?? null, $utf8);
 
             if (!$argument['hasDefault'] && !$argument['nullable']) {
                 $required[] = $argument['name'];
@@ -66,18 +70,20 @@ final readonly class InputSchemaFactory
     }
 
     /**
-     * @param array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed} $argument
-     * @param array<string, string>                                                                                    $requirements
+     * @param array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed, min?: int|float, max?: int|float, minLength?: int, maxLength?: int} $argument
+     * @param array<string, string>                                                                                                                                                        $requirements
      *
      * @return array<string, mixed>
      */
-    private function propertyFor(array $argument, array $requirements): array
+    private function propertyFor(array $argument, array $requirements, ?string $description, bool $utf8): array
     {
         $pattern = $requirements[$argument['name']] ?? null;
-        $schema = $this->schemas->schemaForType($argument['type'], '' === $pattern ? null : $pattern);
+        $schema = $this->schemas->schemaForType($argument['type'], '' === $pattern ? null : $pattern, array_intersect_key($argument, ArgumentConstraints::KEYS), $utf8);
 
-        return 'variadic' === $argument['source']
+        $property = 'variadic' === $argument['source']
             ? ['type' => 'array', 'items' => $schema]
             : $schema;
+
+        return null === $description ? $property : [...$property, 'description' => $description];
     }
 }
