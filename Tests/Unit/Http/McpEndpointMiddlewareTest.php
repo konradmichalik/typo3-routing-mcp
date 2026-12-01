@@ -22,7 +22,7 @@ use KonradMichalik\Typo3Routing\Routing\{ControllerArgumentResolver, ControllerI
 use KonradMichalik\Typo3RoutingMcp\Http\{McpAuthGuard, McpEndpointMiddleware};
 use KonradMichalik\Typo3RoutingMcp\Mcp\{ExposurePolicy, InputSchemaFactory, OutputSchemaFactory, ToolCatalog, ToolInvoker};
 use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\{CountDto, ToolInvokerProbeController};
-use PHPUnit\Framework\Attributes\{CoversClass, Test};
+use PHPUnit\Framework\Attributes\{CoversClass, DataProvider, Test};
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
@@ -255,7 +255,86 @@ final class McpEndpointMiddlewareTest extends TestCase
         self::assertTrue($response->hasHeader('Mcp-Session-Id'));
     }
 
-    private function initialize(McpEndpointMiddleware $middleware, string $path = '/_mcp'): ResponseInterface
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function listsToolsForAModernEraRequestWithoutAHandshake(): void
+    {
+        $response = $this->middleware()->process(
+            $this->mcpRequest([
+                'jsonrpc' => '2.0',
+                'id' => 2,
+                'method' => 'tools/list',
+                'params' => ['_meta' => [
+                    'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+                    'io.modelcontextprotocol/clientCapabilities' => (object) [],
+                ]],
+            ])->withHeader('MCP-Protocol-Version', '2026-07-28')->withHeader('Mcp-Method', 'tools/list'),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $envelope = json_decode((string) $response->getBody(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertContains('success', array_column($envelope['result']['tools'], 'name'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function handshakeVersions(): array
+    {
+        return ['2025-06-18' => ['2025-06-18'], '2025-11-25' => ['2025-11-25']];
+    }
+
+    #[Test]
+    #[DataProvider('handshakeVersions')]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function keepsServingHandshakeEraClientsThatSendTheVersionHeader(string $version): void
+    {
+        $initialize = $this->initialize($this->middleware(), version: $version);
+        self::assertSame(200, $initialize->getStatusCode());
+        self::assertStringContainsString('"protocolVersion":"'.$version.'"', (string) $initialize->getBody());
+
+        $response = $this->middleware()->process(
+            $this->mcpRequest(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $this->sessionIdFrom($initialize))
+                ->withHeader('MCP-Protocol-Version', $version),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('"success"', (string) $response->getBody());
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function rejectsAnUnknownProtocolVersionHeaderWithBadRequest(): void
+    {
+        $sessionId = $this->sessionIdFrom($this->initialize($this->middleware()));
+
+        $response = $this->middleware()->process(
+            $this->mcpRequest(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sessionId)
+                ->withHeader('MCP-Protocol-Version', '1999-01-01'),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function answersACorsPreflightWithTheBareNotFoundBecauseItCarriesNoAuthorization(): void
+    {
+        $response = $this->middleware()->process(
+            (new ServerRequest('https://example.com/_mcp', 'OPTIONS'))
+                ->withHeader('Origin', 'https://client.example.org')
+                ->withHeader('Access-Control-Request-Method', 'POST'),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertFalse($response->hasHeader('Access-Control-Allow-Origin'));
+    }
+
+    private function initialize(McpEndpointMiddleware $middleware, string $path = '/_mcp', string $version = '2025-06-18'): ResponseInterface
     {
         return $middleware->process(
             $this->mcpRequest([
@@ -263,7 +342,7 @@ final class McpEndpointMiddlewareTest extends TestCase
                 'id' => 1,
                 'method' => 'initialize',
                 'params' => [
-                    'protocolVersion' => '2025-06-18',
+                    'protocolVersion' => $version,
                     'capabilities' => [],
                     'clientInfo' => ['name' => 'test-client', 'version' => '1.0.0'],
                 ],
