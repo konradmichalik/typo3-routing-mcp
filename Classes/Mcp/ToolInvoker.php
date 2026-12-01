@@ -53,7 +53,7 @@ final readonly class ToolInvoker
     public function invoke(string $toolName, string $routeName, array $arguments, ServerRequestInterface $request): CallToolResult
     {
         $response = $this->invoker->invoke($routeName, $arguments, $request);
-        // Never log the arguments, they may contain personal data.
+        // This line never carries the arguments, they may contain personal data.
         $this->logger->info('MCP tool called', ['tool' => $toolName, 'route' => $routeName, 'status' => $response->getStatusCode()]);
         $decoded = $this->decodeJsonBody($routeName, $response);
 

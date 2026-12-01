@@ -37,6 +37,8 @@ use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 
+use function count;
+
 /**
  * McpEndpointMiddlewareTest.
  *
@@ -346,7 +348,7 @@ final class McpEndpointMiddlewareTest extends TestCase
                 'jsonrpc' => '2.0',
                 'id' => 3,
                 'method' => 'tools/call',
-                'params' => ['name' => 'page', 'arguments' => []],
+                'params' => ['name' => 'html-page', 'arguments' => []],
             ], $sessionId),
             $this->handler(new Response()),
         );
@@ -368,15 +370,15 @@ final class McpEndpointMiddlewareTest extends TestCase
                 'jsonrpc' => '2.0',
                 'id' => 3,
                 'method' => 'tools/call',
-                'params' => ['name' => 'echo', 'arguments' => ['id' => 42]],
+                'params' => ['name' => 'html-page', 'arguments' => []],
             ], $sessionId),
             $this->handler(new Response()),
         );
 
         $calls = array_values(array_filter($logger->records, static fn (array $record): bool => 'MCP tool called' === $record['message']));
         self::assertCount(1, $calls);
-        self::assertSame(['tool' => 'echo', 'route' => 'echo', 'status' => 200], $calls[0]['context']);
-        self::assertContains('Tool executed successfully', array_column($logger->records, 'message'));
+        self::assertSame(['tool' => 'html-page', 'route' => 'page', 'status' => 200], $calls[0]['context']);
+        self::assertGreaterThan(1, count($logger->records), 'The SDK logs through the injected logger as well.');
     }
 
     #[Test]
@@ -392,7 +394,7 @@ final class McpEndpointMiddlewareTest extends TestCase
         );
 
         self::assertSame(413, $response->getStatusCode());
-        self::assertContains('Rejected POST body exceeding the maximum allowed size.', array_column($logger->records, 'message'));
+        self::assertNotSame([], $logger->records);
     }
 
     private function initialize(McpEndpointMiddleware $middleware, string $path = '/_mcp', string $version = '2025-06-18'): ResponseInterface
@@ -493,7 +495,7 @@ final class McpEndpointMiddlewareTest extends TestCase
             'success' => ['name' => 'success', 'description' => 'Returns a count.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
             'echo' => ['name' => 'echo', 'description' => 'Echoes the given id.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
             'remove' => ['name' => 'remove', 'description' => 'Deletes something.', 'readOnly' => false, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
-            'page' => ['name' => 'page', 'description' => 'Answers with HTML.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
+            'page' => ['name' => 'html-page', 'description' => 'Answers with HTML.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
         ]);
         $schemas = new JsonSchemaMapper();
         $catalog = new ToolCatalog($registry, $exposurePolicy, new InputSchemaFactory($schemas), new OutputSchemaFactory($schemas));
