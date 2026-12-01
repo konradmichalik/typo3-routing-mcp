@@ -62,6 +62,22 @@ final class ToolCatalogTest extends TestCase
     }
 
     #[Test]
+    public function wiresConstraintsAndParamDescriptionsIntoTheInputSchema(): void
+    {
+        $definitions = $this->catalog(
+            ['list' => ['path' => '/api/list', 'methods' => ['GET'], 'controller' => 'ctrl::list', 'env' => null, 'requirements' => []]],
+            ['list' => ['name' => 'list', 'description' => null, 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null]],
+            ['list' => [['name' => 'limit', 'type' => 'int', 'source' => 'query', 'nullable' => false, 'hasDefault' => true, 'default' => 10, 'max' => 100]]],
+            paramDescriptions: ['list' => ['limit' => 'Page size.']],
+        )->list();
+
+        self::assertSame(
+            ['limit' => ['type' => 'integer', 'maximum' => 100, 'description' => 'Page size.']],
+            $definitions[0]->inputSchema['properties'],
+        );
+    }
+
+    #[Test]
     public function wiresTheOutputSchemaFromTheRoutesReturns(): void
     {
         $definitions = $this->catalog(
@@ -145,10 +161,11 @@ final class ToolCatalogTest extends TestCase
      * @param array<string, ToolEntry>                                                                                                             $mcpTools
      * @param array<string, list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}>>        $arguments
      * @param array<string, list<array{status: int, schema: class-string|null, collection: bool, description: string|null}>>                       $returns
+     * @param array<string, array<string, string>>                                                                                                 $paramDescriptions
      */
-    private function catalog(array $routes, array $mcpTools, array $arguments, array $returns = []): ToolCatalog
+    private function catalog(array $routes, array $mcpTools, array $arguments, array $returns = [], array $paramDescriptions = []): ToolCatalog
     {
-        $registry = new RouteRegistry($routes, new ServiceLocator([]), arguments: $arguments, returns: $returns);
+        $registry = new RouteRegistry($routes, new ServiceLocator([]), arguments: $arguments, paramDescriptions: $paramDescriptions, returns: $returns);
         $exposurePolicy = new ExposurePolicy($registry, $mcpTools);
         $schemas = new JsonSchemaMapper();
 
