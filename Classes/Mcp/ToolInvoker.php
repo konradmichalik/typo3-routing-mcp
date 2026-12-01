@@ -53,7 +53,7 @@ final readonly class ToolInvoker
         $response = $this->invoker->invoke($routeName, $arguments, $request);
         $decoded = $this->decodeJsonBody($routeName, $response);
 
-        $content = [new TextContent(json_encode($decoded, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR))];
+        $content = [new TextContent(json_encode($decoded, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR))];
 
         if ($response->getStatusCode() >= 400) {
             return CallToolResult::error($content);
