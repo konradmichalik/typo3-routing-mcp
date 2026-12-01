@@ -55,7 +55,7 @@ ddev composer test:functional  # functional tests, need the DB environment
 
 `phpunit.xml` bootstraps `Tests/Unit/UnitTestsBootstrap.php`, which initializes the TYPO3 `Environment` once per process, and registers `konradmichalik/ttt` as PHPUnit extension. `phpunit.functional.xml` does not register it.
 
-CI runs PHPUnit through a reusable workflow on PHP 8.2 to 8.6, TYPO3 13.4, 14.0 and 14.3, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
+CI runs PHPUnit through a reusable workflow on PHP 8.2 to 8.6, TYPO3 13.4 and 14.3, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
 
 ## Code style and static analysis
 
