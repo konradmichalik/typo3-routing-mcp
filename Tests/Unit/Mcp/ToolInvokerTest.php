@@ -130,6 +130,19 @@ final class ToolInvokerTest extends TestCase
     }
 
     #[Test]
+    public function keepsNonAsciiCharactersUnescapedInTheTextContent(): void
+    {
+        $result = $this->toolInvoker()->invoke('umlauts', [], $this->request());
+
+        $content = $result->content[0];
+        self::assertInstanceOf(TextContent::class, $content);
+        self::assertStringContainsString('"street": "Straße"', (string) $content->text);
+        self::assertStringContainsString('"owner": "Müller"', (string) $content->text);
+        self::assertStringContainsString('"price": "5 €"', (string) $content->text);
+        self::assertStringNotContainsString('\\u', (string) $content->text);
+    }
+
+    #[Test]
     public function passesArgumentsThroughToTheRoute(): void
     {
         $result = $this->toolInvoker()->invoke('echo', ['id' => 42], $this->request());
@@ -171,6 +184,7 @@ final class ToolInvokerTest extends TestCase
             'listBody' => ['path' => '/api/list', 'methods' => ['GET'], 'controller' => 'probe::listBody', 'env' => null, 'requirements' => []],
             'emptyObject' => ['path' => '/api/empty-object', 'methods' => ['GET'], 'controller' => 'probe::emptyObject', 'env' => null, 'requirements' => []],
             'nulByteKey' => ['path' => '/api/nul-byte-key', 'methods' => ['GET'], 'controller' => 'probe::nulByteKey', 'env' => null, 'requirements' => []],
+            'umlauts' => ['path' => '/api/umlauts', 'methods' => ['GET'], 'controller' => 'probe::umlauts', 'env' => null, 'requirements' => []],
         ];
 
         /** @var array<string, list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}>> $arguments */
@@ -184,6 +198,7 @@ final class ToolInvokerTest extends TestCase
             'listBody' => [],
             'emptyObject' => [],
             'nulByteKey' => [],
+            'umlauts' => [],
         ];
 
         $locator = new ServiceLocator([
