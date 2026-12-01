@@ -57,7 +57,12 @@ final readonly class ToolCatalog
             $definitions[] = new ToolDefinition(
                 name: $toolConfig['name'],
                 description: $toolConfig['description'],
-                inputSchema: $this->schemaFactory->build($this->registry->getArguments($routeName), $route['requirements']),
+                inputSchema: $this->schemaFactory->build(
+                    $this->registry->getArguments($routeName),
+                    $route['requirements'],
+                    $this->registry->getParamDescriptions($routeName),
+                    $this->registry->routeNeedsUtf8($routeName),
+                ),
                 routeName: $routeName,
                 method: $method,
                 readOnly: $readOnly,

@@ -15,8 +15,10 @@ namespace KonradMichalik\Typo3RoutingMcp\Tests\Unit\Mcp;
 
 use KonradMichalik\Typo3Routing\OpenApi\JsonSchemaMapper;
 use KonradMichalik\Typo3RoutingMcp\Mcp\InputSchemaFactory;
+use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\AccentedKind;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * InputSchemaFactoryTest.
@@ -49,6 +51,25 @@ final class InputSchemaFactoryTest extends TestCase
         );
 
         self::assertSame(['type' => 'object', 'properties' => []], $schema);
+    }
+
+    #[Test]
+    public function omitsHostAndOptionalUploadArguments(): void
+    {
+        $schema = $this->factory()->build(
+            [
+                ['name' => 'tenant', 'type' => 'string', 'source' => 'host', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+                ['name' => 'file', 'type' => UploadedFileInterface::class, 'source' => 'upload', 'nullable' => true, 'hasDefault' => true, 'default' => null],
+                ['name' => 'id', 'type' => 'int', 'source' => 'path', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+            ],
+            [],
+        );
+
+        self::assertSame([
+            'type' => 'object',
+            'properties' => ['id' => ['type' => 'integer']],
+            'required' => ['id'],
+        ], $schema);
     }
 
     #[Test]
@@ -96,6 +117,52 @@ final class InputSchemaFactoryTest extends TestCase
 
         self::assertSame(['type' => 'string', 'pattern' => '\d+'], $schema['properties']['id']);
         self::assertSame(['type' => 'string'], $schema['properties']['slug']);
+    }
+
+    #[Test]
+    public function exposesValueConstraintsAsJsonSchemaKeywords(): void
+    {
+        $schema = $this->factory()->build(
+            [
+                ['name' => 'page', 'type' => 'int', 'source' => 'query', 'nullable' => false, 'hasDefault' => true, 'default' => 1, 'min' => 1, 'max' => 50],
+                ['name' => 'title', 'type' => 'string', 'source' => 'query', 'nullable' => false, 'hasDefault' => true, 'default' => '', 'minLength' => 2, 'maxLength' => 80],
+            ],
+            [],
+        );
+
+        self::assertSame(['type' => 'integer', 'minimum' => 1, 'maximum' => 50], $schema['properties']['page']);
+        self::assertSame(['type' => 'string', 'minLength' => 2, 'maxLength' => 80], $schema['properties']['title']);
+    }
+
+    #[Test]
+    public function exposesAParamDescriptionOnTheProperty(): void
+    {
+        $schema = $this->factory()->build(
+            [
+                ['name' => 'id', 'type' => 'int', 'source' => 'path', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+                ['name' => 'tags', 'type' => 'string', 'source' => 'variadic', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+                ['name' => 'q', 'type' => 'string', 'source' => 'query', 'nullable' => true, 'hasDefault' => false, 'default' => null],
+            ],
+            [],
+            ['id' => 'The course uid.', 'tags' => 'Tags to filter by.'],
+        );
+
+        self::assertSame(['type' => 'integer', 'description' => 'The course uid.'], $schema['properties']['id']);
+        self::assertSame(['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Tags to filter by.'], $schema['properties']['tags']);
+        self::assertSame(['type' => 'string'], $schema['properties']['q']);
+    }
+
+    #[Test]
+    public function appliesTheUtf8ModifierWhenNarrowingAnEnumByPattern(): void
+    {
+        $schema = $this->factory()->build(
+            [['name' => 'kind', 'type' => AccentedKind::class, 'source' => 'path', 'nullable' => false, 'hasDefault' => false, 'default' => null]],
+            ['kind' => 'caf\x{e9}'],
+            [],
+            true,
+        );
+
+        self::assertSame(['type' => 'string', 'enum' => ['café']], $schema['properties']['kind']);
     }
 
     #[Test]

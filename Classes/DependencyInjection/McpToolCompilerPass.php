@@ -17,6 +17,7 @@ use KonradMichalik\Typo3Routing\Authentication\{BackendUserAuthenticator, Fronte
 use KonradMichalik\Typo3Routing\Routing\RouteRegistry;
 use KonradMichalik\Typo3RoutingMcp\Attribute\McpTool;
 use KonradMichalik\Typo3RoutingMcp\Mcp\ExposurePolicy;
+use LogicException;
 use Override;
 use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -40,8 +41,7 @@ use const E_USER_WARNING;
  * Runs after the core's RouteCompilerPass (registered at a lower priority — see
  * Configuration/Services.php) and reads back RouteRegistry's already-resolved
  * $routes/$authenticators/$requestTokenScopes constructor arguments, rather than
- * re-deriving route names/prefixing itself. See docs/superpowers/specs/
- * 2026-07-28-mcptool-attribute-exposure-policy-design.md §2 for why.
+ * re-deriving route names/prefixing itself, so both passes agree on route names.
  *
  * @internal
  *
@@ -67,25 +67,35 @@ final readonly class McpToolCompilerPass implements CompilerPassInterface
         $registryDefinition = $container->getDefinition(RouteRegistry::class);
         /** @var array<string, array{path: string, methods: list<string>, controller: string, env: string|null, requirements: array<string, string>, priority?: int, defaults?: array<string, mixed>, schemes?: list<string>, host?: string|null, description?: string|null}> $routes */
         $routes = $registryDefinition->getArgument('$routes');
+        /** @var array<string, list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}>> $arguments */
+        $arguments = $registryDefinition->getArgument('$arguments');
         /** @var array<string, list<array{service: string, options: array<string, mixed>}>> $authenticators */
         $authenticators = $registryDefinition->getArgument('$authenticators');
         /** @var array<string, string> $requestTokenScopes */
         $requestTokenScopes = $registryDefinition->getArgument('$requestTokenScopes');
 
         $mcpTools = [];
+        $routeByToolName = [];
         foreach ($routes as $name => $route) {
             $mcpTool = $this->resolveMcpTool($container, $route['controller']);
             if (null === $mcpTool) {
                 continue;
             }
 
+            $toolName = $mcpTool->name ?? $name;
+            // The SDK registry keys tools by name, so a repeated name would silently replace the earlier tool.
+            if (isset($routeByToolName[$toolName])) {
+                throw new LogicException(sprintf('Tool name "%s" is used by both route "%s" and route "%s". Give one of them a distinct #[McpTool(name: ...)].', $toolName, $routeByToolName[$toolName], $name), 1800099553);
+            }
+            $routeByToolName[$toolName] = $name;
+
             $mcpTools[$name] = [
-                'name' => $mcpTool->name ?? $name,
+                'name' => $toolName,
                 'description' => $mcpTool->description ?? $route['description'] ?? null,
                 'readOnly' => $mcpTool->readOnly,
                 'destructive' => $mcpTool->destructive,
                 'idempotent' => $mcpTool->idempotent,
-                'excludedReason' => $this->exclusionReason($name, $authenticators, $requestTokenScopes),
+                'excludedReason' => $this->exclusionReason($name, $arguments, $authenticators, $requestTokenScopes),
             ];
         }
 
@@ -115,10 +125,11 @@ final readonly class McpToolCompilerPass implements CompilerPassInterface
     }
 
     /**
-     * @param array<string, list<array{service: string, options: array<string, mixed>}>> $authenticators
-     * @param array<string, string>                                                      $requestTokenScopes
+     * @param array<string, list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}>> $arguments
+     * @param array<string, list<array{service: string, options: array<string, mixed>}>>                                                    $authenticators
+     * @param array<string, string>                                                                                                         $requestTokenScopes
      */
-    private function exclusionReason(string $routeName, array $authenticators, array $requestTokenScopes): ?string
+    private function exclusionReason(string $routeName, array $arguments, array $authenticators, array $requestTokenScopes): ?string
     {
         $reasons = [];
 
@@ -135,6 +146,13 @@ final readonly class McpToolCompilerPass implements CompilerPassInterface
 
         if (isset($requestTokenScopes[$routeName])) {
             $reasons[] = 'Requires a request token (CSRF), which is a form-flow artifact an MCP client cannot produce.';
+        }
+
+        foreach ($arguments[$routeName] ?? [] as $argument) {
+            if ('upload' === $argument['source'] && !$argument['nullable'] && !$argument['hasDefault']) {
+                $reasons[] = 'Requires a file upload, which an MCP client cannot provide.';
+                break;
+            }
         }
 
         if ([] === $reasons) {

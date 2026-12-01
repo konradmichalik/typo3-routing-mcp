@@ -19,7 +19,6 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 return static function (ContainerConfigurator $configurator, ContainerBuilder $containerBuilder): void {
     // Priority -10 (lower than the core's implicit 0) guarantees this runs after
     // RouteCompilerPass, whose $routes/$authenticators/$requestTokenScopes
-    // arguments this pass reads back — see docs/superpowers/specs/
-    // 2026-07-28-mcptool-attribute-exposure-policy-design.md §2.
+    // arguments this pass reads back.
     $containerBuilder->addCompilerPass(new McpToolCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -10);
 };
