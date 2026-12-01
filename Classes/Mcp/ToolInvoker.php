@@ -15,10 +15,11 @@ namespace KonradMichalik\Typo3RoutingMcp\Mcp;
 
 use JsonException;
 use KonradMichalik\Typo3Routing\Routing\RouteInvoker;
+use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use RuntimeException;
+use Psr\Log\LoggerInterface;
 use stdClass;
 
 use function array_is_list;
@@ -43,14 +44,17 @@ final readonly class ToolInvoker
 {
     public function __construct(
         private RouteInvoker $invoker,
+        private LoggerInterface $logger,
     ) {}
 
     /**
      * @param array<string, mixed> $arguments
      */
-    public function invoke(string $routeName, array $arguments, ServerRequestInterface $request): CallToolResult
+    public function invoke(string $toolName, string $routeName, array $arguments, ServerRequestInterface $request): CallToolResult
     {
         $response = $this->invoker->invoke($routeName, $arguments, $request);
+        // This line never carries the arguments, they may contain personal data.
+        $this->logger->info('MCP tool called', ['tool' => $toolName, 'route' => $routeName, 'status' => $response->getStatusCode()]);
         $decoded = $this->decodeJsonBody($routeName, $response);
 
         $content = [new TextContent(json_encode($decoded, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR))];
@@ -88,7 +92,7 @@ final readonly class ToolInvoker
 
         $contentType = $response->getHeaderLine('Content-Type');
         if (!str_starts_with($contentType, 'application/json') && !str_starts_with($contentType, 'application/problem+json')) {
-            throw new RuntimeException(sprintf('Route "%s" returned a non-JSON response (Content-Type: %s); ToolInvoker requires a JSON body to represent as MCP tool content.', $routeName, '' === $contentType ? '(none)' : $contentType), 1800099552);
+            throw new ToolCallException(sprintf('Route "%s" returned a non-JSON response (Content-Type: %s); ToolInvoker requires a JSON body to represent as MCP tool content.', $routeName, '' === $contentType ? '(none)' : $contentType), 1800099552);
         }
 
         try {
@@ -101,7 +105,7 @@ final readonly class ToolInvoker
         try {
             return json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw new RuntimeException(sprintf('Route "%s" returned a response with Content-Type "%s" but an unparseable body: %s', $routeName, $contentType, $exception->getMessage()), code: 1764700201, previous: $exception);
+            throw new ToolCallException(sprintf('Route "%s" returned a response with Content-Type "%s" but an unparseable body: %s', $routeName, $contentType, $exception->getMessage()), code: 1764700201, previous: $exception);
         }
     }
 }

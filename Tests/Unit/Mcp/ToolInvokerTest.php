@@ -19,10 +19,11 @@ use KonradMichalik\Typo3Routing\Http\{RouteUrlGenerator, SiteBasePathResolver};
 use KonradMichalik\Typo3Routing\Routing\{ControllerArgumentResolver, ControllerInvoker, RouteInvoker, RouteRegistry, SiteLanguageScope};
 use KonradMichalik\Typo3RoutingMcp\Mcp\ToolInvoker;
 use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\ToolInvokerProbeController;
+use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Content\TextContent;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Http\ServerRequest;
@@ -41,7 +42,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function returnsASuccessResultForAJsonResponse(): void
     {
-        $result = $this->toolInvoker()->invoke('success', [], $this->request());
+        $result = $this->toolInvoker()->invoke('success', 'success', [], $this->request());
 
         self::assertFalse($result->isError);
         self::assertCount(1, $result->content);
@@ -54,7 +55,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function carriesNoStructuredContentForAJsonListBody(): void
     {
-        $result = $this->toolInvoker()->invoke('listBody', [], $this->request());
+        $result = $this->toolInvoker()->invoke('listBody', 'listBody', [], $this->request());
 
         self::assertFalse($result->isError);
         self::assertNull($result->structuredContent);
@@ -63,7 +64,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function keepsAnEmptyJsonObjectAnObject(): void
     {
-        $result = $this->toolInvoker()->invoke('emptyObject', [], $this->request());
+        $result = $this->toolInvoker()->invoke('emptyObject', 'emptyObject', [], $this->request());
 
         self::assertSame('{"structuredContent":{}}', json_encode(['structuredContent' => $result->structuredContent], \JSON_THROW_ON_ERROR));
         $content = $result->content[0];
@@ -74,7 +75,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function returnsTheFullProblemDocumentAsAnErrorResultForAnHttpProblemException(): void
     {
-        $result = $this->toolInvoker()->invoke('problem', [], $this->request());
+        $result = $this->toolInvoker()->invoke('problem', 'problem', [], $this->request());
 
         self::assertTrue($result->isError);
         self::assertNull($result->structuredContent);
@@ -90,25 +91,27 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function throwsForANonJsonResponse(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ToolCallException::class);
         $this->expectExceptionMessageMatches('/"nonJson".*Content-Type: text\/html/');
+        $this->expectExceptionCode(1800099552);
 
-        $this->toolInvoker()->invoke('nonJson', [], $this->request());
+        $this->toolInvoker()->invoke('nonJson', 'nonJson', [], $this->request());
     }
 
     #[Test]
     public function throwsForAResponseLabelledJsonButNotValidJson(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ToolCallException::class);
         $this->expectExceptionMessageMatches('/malformedJson/i');
+        $this->expectExceptionCode(1764700201);
 
-        $this->toolInvoker()->invoke('malformedJson', [], $this->request());
+        $this->toolInvoker()->invoke('malformedJson', 'malformedJson', [], $this->request());
     }
 
     #[Test]
     public function returnsANullContentSuccessResultForAnEmptyJsonBody(): void
     {
-        $result = $this->toolInvoker()->invoke('emptyBody', [], $this->request());
+        $result = $this->toolInvoker()->invoke('emptyBody', 'emptyBody', [], $this->request());
 
         self::assertFalse($result->isError);
         $content = $result->content[0];
@@ -120,7 +123,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function returnsTextContentWithoutStructuredContentForAnObjectKeyStartingWithANulByte(): void
     {
-        $result = $this->toolInvoker()->invoke('nulByteKey', [], $this->request());
+        $result = $this->toolInvoker()->invoke('nulByteKey', 'nulByteKey', [], $this->request());
 
         self::assertFalse($result->isError);
         $content = $result->content[0];
@@ -145,7 +148,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function passesArgumentsThroughToTheRoute(): void
     {
-        $result = $this->toolInvoker()->invoke('echo', ['id' => 42], $this->request());
+        $result = $this->toolInvoker()->invoke('echo', 'echo', ['id' => 42], $this->request());
 
         self::assertFalse($result->isError);
         $content = $result->content[0];
@@ -153,9 +156,37 @@ final class ToolInvokerTest extends TestCase
         self::assertJsonStringEqualsJsonString('{"id":42}', $content->text);
     }
 
-    private function toolInvoker(): ToolInvoker
+    #[Test]
+    public function logsOneInfoLineWithToolRouteAndStatusAndNeverTheArguments(): void
     {
-        return new ToolInvoker($this->routeInvoker());
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(
+            'MCP tool called',
+            ['tool' => 'tool-echo', 'route' => 'echo', 'status' => 200],
+        );
+
+        $this->toolInvoker($logger)->invoke('tool-echo', 'echo', ['id' => 42], $this->request());
+    }
+
+    #[Test]
+    public function stillLogsTheCallWhenTheRouteAnswersWithANonJsonBody(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('info')->with(
+            'MCP tool called',
+            ['tool' => 'tool-nonJson', 'route' => 'nonJson', 'status' => 200],
+        );
+
+        try {
+            $this->toolInvoker($logger)->invoke('tool-nonJson', 'nonJson', [], $this->request());
+            self::fail('Expected a ToolCallException.');
+        } catch (ToolCallException) {
+        }
+    }
+
+    private function toolInvoker(?LoggerInterface $logger = null): ToolInvoker
+    {
+        return new ToolInvoker($this->routeInvoker(), $logger ?? self::createStub(LoggerInterface::class));
     }
 
     private function routeInvoker(): RouteInvoker

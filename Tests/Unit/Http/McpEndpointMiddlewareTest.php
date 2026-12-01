@@ -21,11 +21,12 @@ use KonradMichalik\Typo3Routing\OpenApi\JsonSchemaMapper;
 use KonradMichalik\Typo3Routing\Routing\{ControllerArgumentResolver, ControllerInvoker, RouteInvoker, RouteRegistry, SiteLanguageScope};
 use KonradMichalik\Typo3RoutingMcp\Http\{McpAuthGuard, McpEndpointMiddleware};
 use KonradMichalik\Typo3RoutingMcp\Mcp\{ExposurePolicy, InputSchemaFactory, OutputSchemaFactory, ToolCatalog, ToolInvoker};
-use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\{CountDto, ToolInvokerProbeController};
+use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\{CountDto, RecordingLogger, ToolInvokerProbeController};
 use PHPUnit\Framework\Attributes\{CoversClass, DataProvider, Test};
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
@@ -35,6 +36,8 @@ use TYPO3\CMS\Core\Log\LogManager;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
+
+use function count;
 
 /**
  * McpEndpointMiddlewareTest.
@@ -334,6 +337,66 @@ final class McpEndpointMiddlewareTest extends TestCase
         self::assertFalse($response->hasHeader('Access-Control-Allow-Origin'));
     }
 
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function answersARouteWithAHtmlBodyAsAnErrorResultNamingRouteAndContentType(): void
+    {
+        $sessionId = $this->sessionIdFrom($this->initialize($this->middleware()));
+
+        $response = $this->middleware()->process(
+            $this->mcpRequest([
+                'jsonrpc' => '2.0',
+                'id' => 3,
+                'method' => 'tools/call',
+                'params' => ['name' => 'html-page', 'arguments' => []],
+            ], $sessionId),
+            $this->handler(new Response()),
+        );
+
+        $envelope = json_decode((string) $response->getBody(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertTrue($envelope['result']['isError']);
+        self::assertStringContainsString('Route "page" returned a non-JSON response (Content-Type: text/html', $envelope['result']['content'][0]['text']);
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function logsOneToolCallEntryAndHandsTheLoggerToTheSdk(): void
+    {
+        $logger = new RecordingLogger();
+        $sessionId = $this->sessionIdFrom($this->initialize($this->middleware(logger: $logger)));
+
+        $this->middleware(logger: $logger)->process(
+            $this->mcpRequest([
+                'jsonrpc' => '2.0',
+                'id' => 3,
+                'method' => 'tools/call',
+                'params' => ['name' => 'html-page', 'arguments' => []],
+            ], $sessionId),
+            $this->handler(new Response()),
+        );
+
+        $calls = array_values(array_filter($logger->records, static fn (array $record): bool => 'MCP tool called' === $record['message']));
+        self::assertCount(1, $calls);
+        self::assertSame(['tool' => 'html-page', 'route' => 'page', 'status' => 200], $calls[0]['context']);
+        self::assertGreaterThan(1, count($logger->records), 'The SDK logs through the injected logger as well.');
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function handsTheLoggerToTheTransport(): void
+    {
+        $logger = new RecordingLogger();
+        $oversized = str_repeat('a', 4 * 1024 * 1024 + 1);
+
+        $response = $this->middleware(logger: $logger)->process(
+            $this->mcpRequest(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping', 'params' => ['padding' => $oversized]]),
+            $this->handler(new Response()),
+        );
+
+        self::assertSame(413, $response->getStatusCode());
+        self::assertNotSame([], $logger->records);
+    }
+
     private function initialize(McpEndpointMiddleware $middleware, string $path = '/_mcp', string $version = '2025-06-18'): ResponseInterface
     {
         return $middleware->process(
@@ -423,7 +486,7 @@ final class McpEndpointMiddlewareTest extends TestCase
         };
     }
 
-    private function middleware(string $endpointPath = '', ?ExtensionConfiguration $extensionConfiguration = null): McpEndpointMiddleware
+    private function middleware(string $endpointPath = '', ?ExtensionConfiguration $extensionConfiguration = null, ?LoggerInterface $logger = null): McpEndpointMiddleware
     {
         $extensionConfiguration ??= $this->defaultExtensionConfiguration($endpointPath);
 
@@ -432,19 +495,21 @@ final class McpEndpointMiddlewareTest extends TestCase
             'success' => ['name' => 'success', 'description' => 'Returns a count.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
             'echo' => ['name' => 'echo', 'description' => 'Echoes the given id.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
             'remove' => ['name' => 'remove', 'description' => 'Deletes something.', 'readOnly' => false, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
+            'page' => ['name' => 'html-page', 'description' => 'Answers with HTML.', 'readOnly' => true, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null],
         ]);
         $schemas = new JsonSchemaMapper();
         $catalog = new ToolCatalog($registry, $exposurePolicy, new InputSchemaFactory($schemas), new OutputSchemaFactory($schemas));
+        $logger ??= self::createStub(LoggerInterface::class);
         $invoker = new ToolInvoker(new RouteInvoker(
             $registry,
             new ControllerInvoker($registry, new ControllerArgumentResolver($this->createMock(PersistenceManagerInterface::class)), $this->createMock(LogManager::class)),
             new AccessGuard($registry, new Context()),
             new RouteUrlGenerator($registry, new SiteBasePathResolver()),
             new SiteLanguageScope($this->createMock(SiteFinder::class), $this->createMock(LogManager::class)),
-        ));
+        ), $logger);
         $authGuard = new McpAuthGuard(new BearerTokenAuthenticator($extensionConfiguration), $extensionConfiguration);
 
-        return new McpEndpointMiddleware($authGuard, $catalog, $invoker, $extensionConfiguration);
+        return new McpEndpointMiddleware($authGuard, $catalog, $invoker, $extensionConfiguration, $logger);
     }
 
     private function defaultExtensionConfiguration(string $endpointPath): ExtensionConfiguration
@@ -465,6 +530,7 @@ final class McpEndpointMiddlewareTest extends TestCase
             'success' => ['path' => '/api/success', 'methods' => ['GET'], 'controller' => 'probe::success', 'env' => null, 'requirements' => []],
             'echo' => ['path' => '/api/echo/{id}', 'methods' => ['GET'], 'controller' => 'probe::echoId', 'env' => null, 'requirements' => ['id' => '\d+']],
             'remove' => ['path' => '/api/remove', 'methods' => ['DELETE'], 'controller' => 'probe::emptyBody', 'env' => null, 'requirements' => []],
+            'page' => ['path' => '/api/page', 'methods' => ['GET'], 'controller' => 'probe::nonJson', 'env' => null, 'requirements' => []],
         ];
 
         /** @var array<string, list<array{name: string, type: string|null, source: string, nullable: bool, hasDefault: bool, default: mixed}>> $arguments */
@@ -472,6 +538,7 @@ final class McpEndpointMiddlewareTest extends TestCase
             'success' => [],
             'echo' => [['name' => 'id', 'type' => 'int', 'source' => 'path', 'nullable' => false, 'hasDefault' => false, 'default' => null]],
             'remove' => [],
+            'page' => [],
         ];
 
         $locator = new ServiceLocator([
