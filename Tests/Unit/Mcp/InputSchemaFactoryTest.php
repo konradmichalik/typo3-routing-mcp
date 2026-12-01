@@ -17,6 +17,7 @@ use KonradMichalik\Typo3Routing\OpenApi\JsonSchemaMapper;
 use KonradMichalik\Typo3RoutingMcp\Mcp\InputSchemaFactory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * InputSchemaFactoryTest.
@@ -49,6 +50,25 @@ final class InputSchemaFactoryTest extends TestCase
         );
 
         self::assertSame(['type' => 'object', 'properties' => []], $schema);
+    }
+
+    #[Test]
+    public function omitsHostAndOptionalUploadArguments(): void
+    {
+        $schema = $this->factory()->build(
+            [
+                ['name' => 'tenant', 'type' => 'string', 'source' => 'host', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+                ['name' => 'file', 'type' => UploadedFileInterface::class, 'source' => 'upload', 'nullable' => true, 'hasDefault' => true, 'default' => null],
+                ['name' => 'id', 'type' => 'int', 'source' => 'path', 'nullable' => false, 'hasDefault' => false, 'default' => null],
+            ],
+            [],
+        );
+
+        self::assertSame([
+            'type' => 'object',
+            'properties' => ['id' => ['type' => 'integer']],
+            'required' => ['id'],
+        ], $schema);
     }
 
     #[Test]
