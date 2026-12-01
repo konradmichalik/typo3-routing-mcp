@@ -15,13 +15,15 @@ TYPO3 extension `typo3_routing_mcp` (`konradmichalik/typo3-routing-mcp`), a sate
 
 - `Classes/Attribute/McpTool`: opt-in marker on a controller method that already carries `#[Route]`. No attribute, no tool
 - `Classes/DependencyInjection/McpToolCompilerPass`: runs after the core `RouteCompilerPass`, collects `#[McpTool]` routes and applies the compile-time exclusions (session-scoped auth, request token)
-- `Classes/Mcp/`: `ExposurePolicy` (request-time environment check), `ToolCatalog`, `ToolDefinition`, `InputSchemaFactory` (flat JSON Schema per tool), `OutputSchemaFactory` (tool `outputSchema` from the route's `#[Returns]`, only for DTOs whose property types map precisely), `ToolInvoker` (maps the route response to an MCP `CallToolResult`, with `structuredContent` for a JSON object body)
+- `Classes/Mcp/`: `ExposurePolicy` (request-time environment check), `ToolCatalog`, `ToolDefinition`, `InputSchemaFactory` (flat JSON Schema per tool), `OutputSchemaFactory` (tool `outputSchema` from the route's `#[Returns]`, only for DTOs whose property types map precisely), `RouteToolHandler` (binds a tool to its route and the current request for `Builder::add()`), `ToolInvoker` (maps the route response to an MCP `CallToolResult`, with `structuredContent` for a JSON object body, and one `info` log line per completed route call without arguments)
 - `Classes/Http/`: `McpAuthGuard` (bearer-token gate) and `McpEndpointMiddleware` (PSR-15, registered in `Configuration/RequestMiddlewares.php`, builds a fresh `mcp/sdk` server per request)
 - `Classes/Command/McpToolsCommand`: `routing:mcp:tools`, lists annotated routes and their exposure status, supports `--json`
 - `Configuration/`: services, middleware, TYPO3 configuration
 - `Tests/Unit/`, `Tests/Functional/`: PHPUnit tests
 - `Tests/Acceptance/Fixtures/`: fixtures, including a sitepackage with sample controllers
 - `Tests/CGL/`: isolated Composer project with the code style and analysis tooling. Its `composer.lock` is committed and updated by Renovate, so tool releases only reach CI through a Renovate PR
+
+Logging: `McpEndpointMiddleware` hands its logger to `mcp/sdk`. At `debug` level the SDK itself logs tool arguments and results, so keep the `typo3_routing_mcp` channels at `warning` or above where those may hold personal data.
 
 ## Development commands
 

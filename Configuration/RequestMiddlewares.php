@@ -19,8 +19,8 @@ return [
             'target' => McpEndpointMiddleware::class,
             // Runs after site resolution so Environment/site context exists and the
             // Host header has already been validated against a configured site
-            // (see design doc §1c — this is why DnsRebindingProtectionMiddleware is
-            // safely omitted from the transport's own middleware list below).
+            // (see design doc §1c — this is why the transport runs with a
+            // PassthroughMiddleware instead of its DNS rebinding protection).
             // Unlike the core's own RouteDispatcher, this middleware does not also
             // need to run after backend-user-authentication / authentication:
             // ExposurePolicy/McpToolCompilerPass already exclude any route requiring

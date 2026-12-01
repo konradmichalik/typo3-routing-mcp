@@ -70,6 +70,11 @@ final class ToolInvokerProbeController implements RouteControllerInterface
         return $response;
     }
 
+    public function umlauts(): JsonResponse
+    {
+        return new JsonResponse(['street' => 'Straße', 'owner' => 'Müller', 'price' => '5 €']);
+    }
+
     public function nulByteKey(): Response
     {
         $response = new Response('php://temp', 200, ['Content-Type' => 'application/json']);
