@@ -17,6 +17,7 @@ use KonradMichalik\Typo3Routing\Authentication\{BackendUserAuthenticator, Fronte
 use KonradMichalik\Typo3Routing\Routing\RouteRegistry;
 use KonradMichalik\Typo3RoutingMcp\Attribute\McpTool;
 use KonradMichalik\Typo3RoutingMcp\Mcp\ExposurePolicy;
+use LogicException;
 use Override;
 use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -75,14 +76,22 @@ final readonly class McpToolCompilerPass implements CompilerPassInterface
         $requestTokenScopes = $registryDefinition->getArgument('$requestTokenScopes');
 
         $mcpTools = [];
+        $routeByToolName = [];
         foreach ($routes as $name => $route) {
             $mcpTool = $this->resolveMcpTool($container, $route['controller']);
             if (null === $mcpTool) {
                 continue;
             }
 
+            $toolName = $mcpTool->name ?? $name;
+            // The SDK registry keys tools by name, so a repeated name would silently replace the earlier tool.
+            if (isset($routeByToolName[$toolName])) {
+                throw new LogicException(sprintf('Tool name "%s" is used by both route "%s" and route "%s". Give one of them a distinct #[McpTool(name: ...)].', $toolName, $routeByToolName[$toolName], $name), 1750000050);
+            }
+            $routeByToolName[$toolName] = $name;
+
             $mcpTools[$name] = [
-                'name' => $mcpTool->name ?? $name,
+                'name' => $toolName,
                 'description' => $mcpTool->description ?? $route['description'] ?? null,
                 'readOnly' => $mcpTool->readOnly,
                 'destructive' => $mcpTool->destructive,
