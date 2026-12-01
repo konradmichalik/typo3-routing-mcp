@@ -24,6 +24,7 @@ use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Log\LoggerInterface;
 use Throwable;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Core\Environment;
@@ -71,6 +72,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         private ToolCatalog $toolCatalog,
         private ToolInvoker $toolInvoker,
         private ExtensionConfiguration $extensionConfiguration,
+        private LoggerInterface $logger,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -86,6 +88,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         $server = $this->buildServer($request);
         $transport = new StreamableHttpTransport(
             request: $request,
+            logger: $this->logger,
             middleware: [new PassthroughMiddleware()],
         );
 
@@ -115,6 +118,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         $builder = Server::builder()
             ->setServerInfo('TYPO3 Routing MCP', '1.0.0')
             ->setInstructions(self::INSTRUCTIONS)
+            ->setLogger($this->logger)
             ->setSession(sessionStore: new FileSessionStore(
                 Environment::getVarPath().'/typo3_routing_mcp/mcp-sessions',
             ));
@@ -126,7 +130,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
             }
 
             $builder->addTool(
-                handler: $this->toolHandler($tool->routeName, $request),
+                handler: $this->toolHandler($tool->name, $tool->routeName, $request),
                 name: $tool->name,
                 description: $tool->description,
                 inputSchema: $inputSchema,
@@ -149,13 +153,13 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
      * mcp/sdk's own ExplicitElementLoader uses for handlers of this shape (see
      * design doc §1b).
      */
-    private function toolHandler(string $routeName, ServerRequestInterface $request): Closure
+    private function toolHandler(string $toolName, string $routeName, ServerRequestInterface $request): Closure
     {
         $invoker = $this->toolInvoker;
-        $closure = static function (array $arguments) use ($invoker, $routeName, $request): CallToolResult {
+        $closure = static function (array $arguments) use ($invoker, $toolName, $routeName, $request): CallToolResult {
             unset($arguments['_session'], $arguments['_request']);
 
-            return $invoker->invoke($routeName, $arguments, $request);
+            return $invoker->invoke($toolName, $routeName, $arguments, $request);
         };
 
         return Closure::bind($closure, null, ReferenceHandler::class);
