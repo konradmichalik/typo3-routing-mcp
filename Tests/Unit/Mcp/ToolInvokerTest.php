@@ -135,7 +135,7 @@ final class ToolInvokerTest extends TestCase
     #[Test]
     public function keepsNonAsciiCharactersUnescapedInTheTextContent(): void
     {
-        $result = $this->toolInvoker()->invoke('umlauts', [], $this->request());
+        $result = $this->toolInvoker()->invoke('umlauts', 'umlauts', [], $this->request());
 
         $content = $result->content[0];
         self::assertInstanceOf(TextContent::class, $content);
