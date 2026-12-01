@@ -86,7 +86,7 @@ final readonly class McpToolCompilerPass implements CompilerPassInterface
             $toolName = $mcpTool->name ?? $name;
             // The SDK registry keys tools by name, so a repeated name would silently replace the earlier tool.
             if (isset($routeByToolName[$toolName])) {
-                throw new LogicException(sprintf('Tool name "%s" is used by both route "%s" and route "%s". Give one of them a distinct #[McpTool(name: ...)].', $toolName, $routeByToolName[$toolName], $name));
+                throw new LogicException(sprintf('Tool name "%s" is used by both route "%s" and route "%s". Give one of them a distinct #[McpTool(name: ...)].', $toolName, $routeByToolName[$toolName], $name), 4489769621);
             }
             $routeByToolName[$toolName] = $name;
 
