@@ -20,7 +20,7 @@ use Mcp\Schema\Result\CallToolResult;
 use Mcp\Schema\ToolAnnotations;
 use Mcp\Server;
 use Mcp\Server\Session\FileSessionStore;
-use Mcp\Server\Transport\Http\Middleware\{CorsMiddleware, ProtocolVersionMiddleware};
+use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
@@ -86,7 +86,7 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         $server = $this->buildServer($request);
         $transport = new StreamableHttpTransport(
             request: $request,
-            middleware: [new CorsMiddleware(), new ProtocolVersionMiddleware()],
+            middleware: [new PassthroughMiddleware()],
         );
 
         return $server->run($transport)->withHeader('Cache-Control', 'no-store');
