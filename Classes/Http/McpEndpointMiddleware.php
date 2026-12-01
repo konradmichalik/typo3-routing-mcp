@@ -13,12 +13,14 @@ declare(strict_types=1);
 
 namespace KonradMichalik\Typo3RoutingMcp\Http;
 
+use Composer\InstalledVersions;
 use KonradMichalik\Typo3RoutingMcp\Mcp\{RouteToolHandler, ToolCatalog, ToolInvoker};
 use Mcp\Schema\{Tool, ToolAnnotations};
 use Mcp\Server;
 use Mcp\Server\Session\FileSessionStore;
 use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
+use OutOfBoundsException;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Psr\Log\LoggerInterface;
@@ -37,10 +39,9 @@ use function is_string;
  * then builds a fresh mcp/sdk Server per request from ToolCatalog::list() and
  * runs it through StreamableHttpTransport.
  *
- * Built fresh every request — not cached — because each registered tool handler
+ * Built fresh every request, not cached, because each registered tool handler
  * holds the CURRENT request; only the FileSessionStore's directory must stay
- * identical across requests (see docs/superpowers/specs/
- * 2026-07-29-mcpendpointmiddleware-design.md §1a/§3).
+ * identical across requests.
  *
  * @internal
  *
@@ -49,6 +50,8 @@ use function is_string;
 final readonly class McpEndpointMiddleware implements MiddlewareInterface
 {
     private const DEFAULT_PATH = '/_mcp';
+    private const PACKAGE_NAME = 'konradmichalik/typo3-routing-mcp';
+    private const UNKNOWN_VERSION = 'unknown';
 
     private const INSTRUCTIONS = <<<'TXT'
         This server exposes project-specific domain routes as MCP tools — each tool
@@ -110,10 +113,20 @@ final readonly class McpEndpointMiddleware implements MiddlewareInterface
         return self::DEFAULT_PATH;
     }
 
+    private function version(): string
+    {
+        try {
+            return InstalledVersions::getPrettyVersion(self::PACKAGE_NAME) ?? self::UNKNOWN_VERSION;
+        } catch (OutOfBoundsException) {
+            // Not in Composer's installed metadata, e.g. a classic-mode (TER) install.
+            return self::UNKNOWN_VERSION;
+        }
+    }
+
     private function buildServer(ServerRequestInterface $request): Server
     {
         $builder = Server::builder()
-            ->setServerInfo('TYPO3 Routing MCP', '1.0.0')
+            ->setServerInfo('TYPO3 Routing MCP', $this->version())
             ->setInstructions(self::INSTRUCTIONS)
             ->setLogger($this->logger)
             ->setSession(sessionStore: new FileSessionStore(

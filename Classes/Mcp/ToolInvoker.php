@@ -32,9 +32,7 @@ use function str_starts_with;
 /**
  * ToolInvoker.
  *
- * The handler logic wrapped in a per-route closure and registered with mcp/sdk's
- * Builder::addTool() by a later McpEndpointMiddleware phase — see
- * docs/superpowers/specs/2026-07-28-toolinvoker-design.md.
+ * Maps a route response to an MCP CallToolResult for the tool handler.
  *
  * @internal
  *
