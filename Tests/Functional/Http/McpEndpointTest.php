@@ -119,6 +119,7 @@ final class McpEndpointTest extends FunctionalTestCase
         ], ['MCP-Protocol-Version' => $version, 'Mcp-Method' => 'tools/list']);
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertFalse($response->hasHeader('Mcp-Session-Id'));
         self::assertContains('greet', array_column($this->decode($response)['result']['tools'], 'name'));
     }
 
