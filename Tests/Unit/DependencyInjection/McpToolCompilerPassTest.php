@@ -18,7 +18,8 @@ use KonradMichalik\Typo3Routing\DependencyInjection\RouteCompilerPass;
 use KonradMichalik\Typo3Routing\Routing\RouteRegistry;
 use KonradMichalik\Typo3RoutingMcp\DependencyInjection\McpToolCompilerPass;
 use KonradMichalik\Typo3RoutingMcp\Mcp\ExposurePolicy;
-use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\{McpToolController, McpToolExcludedController};
+use KonradMichalik\Typo3RoutingMcp\Tests\Unit\Fixtures\{McpToolController, McpToolDuplicateNameController, McpToolExcludedController};
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\{ContainerBuilder, Definition};
@@ -175,6 +176,15 @@ final class McpToolCompilerPassTest extends TestCase
         ]);
 
         self::assertNull($mcpTools['mcptool_upload_optional']['excludedReason']);
+    }
+
+    #[Test]
+    public function failsWhenTwoRoutesResolveToTheSameToolName(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Tool name "duplicate_first" is used by both route "duplicate_first" and route "duplicate_second".');
+
+        $this->discoverSilencingWarnings(['fixture' => McpToolDuplicateNameController::class]);
     }
 
     #[Test]
