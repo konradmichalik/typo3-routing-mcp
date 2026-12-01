@@ -15,6 +15,8 @@ namespace KonradMichalik\Typo3RoutingMcp\Mcp;
 
 use KonradMichalik\Typo3Routing\OpenApi\JsonSchemaMapper;
 
+use function in_array;
+
 /**
  * InputSchemaFactory.
  *
@@ -45,7 +47,7 @@ final readonly class InputSchemaFactory
         $required = [];
 
         foreach ($arguments as $argument) {
-            if ('request' === $argument['source']) {
+            if (in_array($argument['source'], ['request', 'host', 'upload'], true)) {
                 continue;
             }
 

@@ -151,6 +151,33 @@ final class McpToolCompilerPassTest extends TestCase
     }
 
     #[Test]
+    public function excludesARouteWithARequiredUploadArgument(): void
+    {
+        $mcpTools = $this->discoverSilencingWarnings([
+            'fixture' => McpToolExcludedController::class,
+            FrontendUserAuthenticator::class => FrontendUserAuthenticator::class,
+            BackendUserAuthenticator::class => BackendUserAuthenticator::class,
+        ]);
+
+        self::assertSame(
+            'Requires a file upload, which an MCP client cannot provide.',
+            $mcpTools['mcptool_upload_required']['excludedReason'],
+        );
+    }
+
+    #[Test]
+    public function keepsARouteWithAnOptionalUploadArgument(): void
+    {
+        $mcpTools = $this->discoverSilencingWarnings([
+            'fixture' => McpToolExcludedController::class,
+            FrontendUserAuthenticator::class => FrontendUserAuthenticator::class,
+            BackendUserAuthenticator::class => BackendUserAuthenticator::class,
+        ]);
+
+        self::assertNull($mcpTools['mcptool_upload_optional']['excludedReason']);
+    }
+
+    #[Test]
     public function leavesExposurePolicyUntouchedWhenRouteRegistryIsMissing(): void
     {
         $container = new ContainerBuilder();
@@ -243,6 +270,7 @@ final class McpToolCompilerPassTest extends TestCase
 
         $registry = new Definition(RouteRegistry::class);
         $registry->setArgument('$routes', ['probe' => $route]);
+        $registry->setArgument('$arguments', []);
         $registry->setArgument('$authenticators', []);
         $registry->setArgument('$requestTokenScopes', []);
         $container->setDefinition(RouteRegistry::class, $registry);
