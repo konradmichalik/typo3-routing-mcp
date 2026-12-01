@@ -7,7 +7,7 @@ Guidance for coding agents working in this repository.
 TYPO3 extension `typo3_routing_mcp` (`konradmichalik/typo3-routing-mcp`), a satellite of [`konradmichalik/typo3-routing`](https://github.com/konradmichalik/typo3-routing). It exposes routes annotated with `#[McpTool]` as MCP tools over a Streamable HTTP endpoint (`/_mcp` by default, configurable via `endpointPath`), using `mcp/sdk` for protocol and transport. Pre-1.0.
 
 - Extension key: `typo3_routing_mcp`
-- PHP: `~8.2 || ~8.3 || ~8.4 || ~8.5`
+- PHP: `~8.2 || ~8.3 || ~8.4 || ~8.5 || ~8.6`
 - TYPO3: `^13.4 || ^14.0`
 - Requires `konradmichalik/typo3-routing` `^1.2.0` (`RouteInvoker` and `JsonSchemaMapper` seam)
 
@@ -55,7 +55,7 @@ ddev composer test:functional  # functional tests only, need the DB environment 
 
 `Tests/Functional/Http/McpEndpointTest` sends real requests to `/_mcp` through the frontend middleware stack with the sitepackage fixture, so SDK bumps that change protocol behaviour fail there. `phpunit.xml` bootstraps `Tests/Unit/UnitTestsBootstrap.php`, which initializes the TYPO3 `Environment` once per process, and registers `konradmichalik/ttt` as PHPUnit extension. `phpunit.functional.xml` does not register it.
 
-CI runs PHPUnit through a reusable workflow on PHP 8.2 to 8.5, TYPO3 13.4, 14.0 and 14.3, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
+CI runs PHPUnit through a reusable workflow on PHP 8.2 to 8.6, TYPO3 13.4 and 14.3, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
 
 ## Code style and static analysis
 

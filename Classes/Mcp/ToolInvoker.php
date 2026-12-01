@@ -32,9 +32,7 @@ use function str_starts_with;
 /**
  * ToolInvoker.
  *
- * The handler logic wrapped in a per-route closure and registered with mcp/sdk's
- * Builder::addTool() by a later McpEndpointMiddleware phase — see
- * docs/superpowers/specs/2026-07-28-toolinvoker-design.md.
+ * Maps a route response to an MCP CallToolResult for the tool handler.
  *
  * @internal
  *
@@ -57,7 +55,7 @@ final readonly class ToolInvoker
         $this->logger->info('MCP tool called', ['tool' => $toolName, 'route' => $routeName, 'status' => $response->getStatusCode()]);
         $decoded = $this->decodeJsonBody($routeName, $response);
 
-        $content = [new TextContent(json_encode($decoded, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR))];
+        $content = [new TextContent(json_encode($decoded, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR))];
 
         if ($response->getStatusCode() >= 400) {
             return CallToolResult::error($content);
