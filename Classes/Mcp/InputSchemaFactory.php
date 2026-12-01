@@ -24,8 +24,7 @@ use function in_array;
  *
  * Wraps the core's JsonSchemaMapper per argument into one flat JSON Schema object — MCP's tool
  * inputSchema has no path/query/body distinction the way OpenAPI does; tools/call's "arguments" is
- * itself a flat key→value bag. See docs/superpowers/specs/
- * 2026-07-29-toolcatalog-inputschemafactory-design.md §2.
+ * itself a flat key→value bag.
  *
  * @internal
  *

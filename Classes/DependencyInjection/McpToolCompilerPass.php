@@ -41,8 +41,7 @@ use const E_USER_WARNING;
  * Runs after the core's RouteCompilerPass (registered at a lower priority — see
  * Configuration/Services.php) and reads back RouteRegistry's already-resolved
  * $routes/$authenticators/$requestTokenScopes constructor arguments, rather than
- * re-deriving route names/prefixing itself. See docs/superpowers/specs/
- * 2026-07-28-mcptool-attribute-exposure-policy-design.md §2 for why.
+ * re-deriving route names/prefixing itself, so both passes agree on route names.
  *
  * @internal
  *
