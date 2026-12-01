@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace KonradMichalik\Typo3RoutingMcp\Tests\Unit\Http;
 
+use Composer\InstalledVersions;
 use KonradMichalik\Ttt\Attribute\WithEnvVar;
 use KonradMichalik\Ttt\Http\Requests;
 use KonradMichalik\Typo3Routing\Authentication\{AccessGuard, BearerTokenAuthenticator};
@@ -83,6 +84,20 @@ final class McpEndpointMiddlewareTest extends TestCase
         );
 
         self::assertSame(404, $response->getStatusCode());
+    }
+
+    #[Test]
+    #[WithEnvVar(self::ENV_NAME, self::TOKEN)]
+    public function initializeReportsTheInstalledPackageVersionAsServerVersion(): void
+    {
+        $response = $this->initialize($this->middleware());
+
+        /** @var array{result: array{serverInfo: array{name: string, version: string}}} $envelope */
+        $envelope = json_decode((string) $response->getBody(), true, 512, \JSON_THROW_ON_ERROR);
+
+        self::assertSame('TYPO3 Routing MCP', $envelope['result']['serverInfo']['name']);
+        self::assertSame(InstalledVersions::getPrettyVersion('konradmichalik/typo3-routing-mcp'), $envelope['result']['serverInfo']['version']);
+        self::assertNotSame('1.0.0', $envelope['result']['serverInfo']['version']);
     }
 
     #[Test]
