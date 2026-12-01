@@ -41,7 +41,8 @@
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"KonradMichalik\\Typo3RoutingMcp\\Tests\\": "Tests/"
+			"KonradMichalik\\Typo3RoutingMcp\\Tests\\": "Tests/",
+			"Test\\Sitepackage\\": "Tests/Acceptance/Fixtures/packages/sitepackage/Classes/"
 		}
 	},
 	"config": {
@@ -72,7 +73,10 @@
 			"@cgl install"
 		],
 		"cgl": "@composer -d Tests/CGL --",
-		"test": "@test:unit",
+		"test": [
+			"@test:unit",
+			"@test:functional"
+		],
 		"test:coverage": "phpunit -c phpunit.xml",
 		"test:functional": "phpunit -c phpunit.functional.xml",
 		"test:unit": "phpunit -c phpunit.xml --no-coverage"
