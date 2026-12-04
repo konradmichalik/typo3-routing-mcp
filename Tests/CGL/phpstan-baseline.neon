@@ -1,2 +1,9 @@
 parameters:
-	ignoreErrors: []
+	ignoreErrors:
+
+		# Used only by tests since the dead code detector ignores test usages (template 0.2.1). Follow-up: mark as @api or remove.
+		-
+			message: '#^Property KonradMichalik\\Typo3RoutingMcp\\Mcp\\ToolDefinition\:\:\$method is never read \(all usages excluded by tests excluder\)$#'
+			identifier: shipmonk.deadProperty.neverRead
+			count: 1
+			path: ../../Classes/Mcp/ToolDefinition.php
