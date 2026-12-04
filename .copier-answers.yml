@@ -1,0 +1,21 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 0.1.4
+_src_path: https://github.com/konradmichalik/typo3-extension-template.git
+author_email: hej@konradmichalik.dev
+author_name: Konrad Michalik
+category: fe
+composer_name: konradmichalik/typo3-routing-mcp
+copyright_year: 2026
+description: Expose annotated typo3-routing frontend routes as MCP tools via a Streamable
+    HTTP endpoint.
+extension_key: typo3_routing_mcp
+functional_tests: true
+icon_file: Extension.png
+php_min: '8.2'
+php_namespace: KonradMichalik\Typo3RoutingMcp
+repository_name: typo3-routing-mcp
+ter_publish: true
+title: Routing MCP
+typo3_constraint: ^13.4 || ^14.0
+typoscript: false
+vendor: konradmichalik

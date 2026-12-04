@@ -23,13 +23,34 @@ $loader->register();
 
 $configuration = new ComposerDependencyAnalyser\Config\Configuration();
 $configuration
-    ->addPathToScan($rootPath.'/Configuration', false)
+    ->addPathsToScan([
+        $rootPath.'/Classes',
+        $rootPath.'/Configuration',
+    ], false)
+    ->addPathsToScan([
+        $rootPath.'/Tests/Unit',
+        $rootPath.'/Tests/Functional',
+    ], true)
     ->addPathsToExclude([
         $rootPath.'/Tests/CGL',
         $rootPath.'/Tests/Functional/Fixtures',
     ])
-    // Provides the #[Override] attribute on PHP 8.2, a class that is never referenced by name
+    // #[Override] is native from PHP 8.3, so the polyfill only counts as used on PHP 8.2. The ignore applies
+    // on 8.3 and never on 8.2, hence unmatched ignores must not be reported.
     ->ignoreErrorsOnPackage('symfony/polyfill-php83', [ErrorType::UNUSED_DEPENDENCY])
+    ->disableReportingUnmatchedIgnores()
 ;
+
+// A freshly generated extension has no classes yet, so nothing in production code uses the core.
+$hasClasses = is_dir($rootPath.'/Classes') && [] !== array_filter(
+    iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootPath.'/Classes', FilesystemIterator::SKIP_DOTS))),
+    static fn (SplFileInfo $file): bool => 'php' === $file->getExtension(),
+);
+if (!$hasClasses) {
+    $configuration
+        ->ignoreErrorsOnPackage('typo3/cms-core', [ErrorType::UNUSED_DEPENDENCY, ErrorType::PROD_DEPENDENCY_ONLY_IN_DEV])
+        ->disableReportingUnmatchedIgnores()
+    ;
+}
 
 return $configuration;

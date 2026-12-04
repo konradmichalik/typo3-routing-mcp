@@ -20,48 +20,64 @@ ddev start
 ddev composer install
 ```
 
-> [!NOTE]
-> `ddev composer install` currently fails with `Source path "../typo3-routing" is not found for package konradmichalik/typo3-routing`. This package depends on an unreleased sibling package (`konradmichalik/typo3-routing`) via a local `path` repository, pending that package's `1.0.0` tag. Unless you have that exact sibling checkout next to this repository, you can ignore this failure for now — there is no feature code yet that needs it installed.
-
 ## Run linters
 
 ```bash
 # All linters
-ddev cgl lint
+ddev composer cgl lint
 
 # Specific linters
-ddev cgl lint:composer
-ddev cgl lint:editorconfig
-ddev cgl lint:php
+ddev composer cgl lint:composer
+ddev composer cgl lint:editorconfig
+ddev composer cgl lint:language
+ddev composer cgl lint:php
 
 # Fix all CGL issues
-ddev cgl fix
+ddev composer cgl fix
 
 # Fix specific CGL issues
-ddev cgl fix:composer
-ddev cgl fix:editorconfig
-ddev cgl fix:php
+ddev composer cgl fix:composer
+ddev composer cgl fix:editorconfig
+ddev composer cgl fix:php
 ```
 
 ## Run static code analysis
 
 ```bash
 # All static code analyzers
-ddev cgl sca
+ddev composer cgl sca
 
 # Specific static code analyzers
-ddev cgl sca:php
+ddev composer cgl sca:php
+
+# Composer dependency analysis
+ddev composer cgl analyze
+```
+
+## Run migrations
+
+```bash
+# Rector, dry run first
+ddev composer cgl migration:rector -- --dry-run
+ddev composer cgl migration
 ```
 
 ## Run tests
 
 ```bash
-# Unit and functional tests
-ddev composer test
+# Unit tests
+ddev composer test:unit
 
-# Unit tests with code coverage
-ddev composer test:coverage
+# Functional tests
+ddev composer test:functional
+
+# Full suite with code coverage
+ddev exec "XDEBUG_MODE=coverage composer test:coverage"
 ```
+
+`ddev composer` always runs with `XDEBUG_MODE=off` to keep dependency resolution fast, which also disables Xdebug coverage for anything it calls internally, hence `ddev exec`. With pcov installed (`php<version>-pcov` in `webimage_extra_packages` of `.ddev/config.yaml`, matching its `php_version`), `ddev composer test:coverage` works directly.
+
+Coverage is measured on `Classes/` only.
 
 ## TYPO3 Setup
 
@@ -75,9 +91,11 @@ ddev install all
 ddev install 13
 ddev install 14
 
+# Open the overview page
+ddev launch
+
 # Run TYPO3 specific commands
-ddev 13 typo3 cache:flush
-ddev 14 composer install
+ddev 14 typo3 cache:flush
 ddev all typo3 database:updateschema
 ```
 
