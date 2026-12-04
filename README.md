@@ -5,10 +5,10 @@
 # TYPO3 extension `typo3_routing_mcp`
 
 [![Latest Stable Version](https://typo3-badges.dev/badge/typo3_routing_mcp/version/shields.svg)](https://extensions.typo3.org/extension/typo3_routing_mcp)
-![TYPO3](https://img.shields.io/badge/TYPO3-13.4%20%7C%2014.3-orange.svg)
+[![Supported TYPO3 versions](https://typo3-badges.dev/badge/typo3_routing_mcp/typo3/shields.svg)](https://extensions.typo3.org/extension/typo3_routing_mcp)
 [![Supported PHP Versions](https://img.shields.io/packagist/dependency-v/konradmichalik/typo3-routing-mcp/php?logo=php)](https://packagist.org/packages/konradmichalik/typo3-routing-mcp)
-[![CGL](https://img.shields.io/github/actions/workflow/status/konradmichalik/typo3-routing-mcp/cgl.yml?label=cgl&logo=github)](https://github.com/konradmichalik/typo3-routing-mcp/actions/workflows/cgl.yml)
 [![Coverage](https://coveralls.io/repos/github/konradmichalik/typo3-routing-mcp/badge.svg?branch=main)](https://coveralls.io/github/konradmichalik/typo3-routing-mcp)
+[![CGL](https://img.shields.io/github/actions/workflow/status/konradmichalik/typo3-routing-mcp/cgl.yml?label=cgl&logo=github)](https://github.com/konradmichalik/typo3-routing-mcp/actions/workflows/cgl.yml)
 [![Tests](https://img.shields.io/github/actions/workflow/status/konradmichalik/typo3-routing-mcp/tests.yml?label=tests&logo=github)](https://github.com/konradmichalik/typo3-routing-mcp/actions/workflows/tests.yml)
 [![License](https://poser.pugx.org/konradmichalik/typo3-routing-mcp/license)](LICENSE.md)
 
@@ -16,8 +16,7 @@
 
 This extension exposes [`typo3-routing`](https://github.com/konradmichalik/typo3-routing) frontend routes as [MCP](https://modelcontextprotocol.io/) tools over a Streamable HTTP endpoint. Add the `#[McpTool]` PHP attribute to a routed controller method, and an AI agent can invoke your project's own domain endpoints directly, not just generic TYPO3 content operations.
 
-> [!NOTE]
-> Generic TYPO3 MCP servers can only talk about content: pages, records, files. Your project's own domain endpoints, course search, store locator, whatever your sitepackage needs, are invisible to them. This extension closes that gap: it turns routes you've already declared via `typo3-routing` into MCP tools an agent can call directly.
+Generic TYPO3 MCP servers can only talk about content: pages, records, files. Your project's own domain endpoints, course search, store locator, whatever your sitepackage needs, are invisible to them. This extension closes that gap: it turns routes you've already declared via `typo3-routing` into MCP tools an agent can call directly.
 
 ## ✨ Features
 
@@ -29,8 +28,8 @@ This extension exposes [`typo3-routing`](https://github.com/konradmichalik/typo3
 
 ### Requirements
 
-* TYPO3 >= 13.4
-* PHP 8.2+
+* TYPO3 13.4 LTS or 14.x
+* PHP 8.2, 8.3, 8.4, 8.5, or 8.6
 * <img src="https://github.com/konradmichalik/typo3-routing/blob/main/Resources/Public/Icons/Extension.png?raw=true" width="16" height="16" alt=""> [`konradmichalik/typo3-routing`](https://github.com/konradmichalik/typo3-routing) installed and configured
 
 ### Composer
@@ -38,13 +37,12 @@ This extension exposes [`typo3-routing`](https://github.com/konradmichalik/typo3
 [![Packagist](https://img.shields.io/packagist/v/konradmichalik/typo3-routing-mcp?label=version&logo=packagist)](https://packagist.org/packages/konradmichalik/typo3-routing-mcp)
 [![Packagist Downloads](https://img.shields.io/packagist/dt/konradmichalik/typo3-routing-mcp?color=brightgreen)](https://packagist.org/packages/konradmichalik/typo3-routing-mcp)
 
-``` bash
+```bash
 composer require konradmichalik/typo3-routing-mcp
 ```
 
 ### TER
 
-[![TER version](https://typo3-badges.dev/badge/typo3_routing_mcp/version/shields.svg)](https://extensions.typo3.org/extension/typo3_routing_mcp)
 [![TER downloads](https://typo3-badges.dev/badge/typo3_routing_mcp/downloads/shields.svg)](https://extensions.typo3.org/extension/typo3_routing_mcp)
 
 Download the zip file from [TYPO3 extension repository (TER)](https://extensions.typo3.org/extension/typo3_routing_mcp).
