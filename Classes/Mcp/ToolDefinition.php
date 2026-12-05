@@ -28,7 +28,6 @@ final readonly class ToolDefinition
         /** @var array{type: 'object', properties: array<string, mixed>, required?: list<string>} */
         public array $inputSchema,
         public string $routeName,
-        public string $method,
         public bool $readOnly,
         public ?bool $destructive,
         public ?bool $idempotent,

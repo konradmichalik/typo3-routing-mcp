@@ -50,7 +50,6 @@ final class ToolCatalogTest extends TestCase
         self::assertSame('course_show', $definitions[0]->name);
         self::assertSame('Fetch a course.', $definitions[0]->description);
         self::assertTrue($definitions[0]->readOnly);
-        self::assertSame('GET', $definitions[0]->method);
         self::assertSame(
             // 'id' is typed 'string' here deliberately: JsonSchemaMapper only ever applies `pattern`
             // when the resulting schema is `{"type": "string"}` — an 'int'-typed argument never
@@ -101,12 +100,13 @@ final class ToolCatalogTest extends TestCase
     public function picksTheFirstNonOptionsMethod(): void
     {
         $definitions = $this->catalog(
-            ['multi' => ['path' => '/api/multi', 'methods' => ['OPTIONS', 'POST'], 'controller' => 'ctrl::multi', 'env' => null, 'requirements' => []]],
+            ['multi' => ['path' => '/api/multi', 'methods' => ['OPTIONS', 'DELETE'], 'controller' => 'ctrl::multi', 'env' => null, 'requirements' => []]],
             ['multi' => ['name' => 'multi', 'description' => null, 'readOnly' => false, 'destructive' => null, 'idempotent' => null, 'excludedReason' => null]],
             ['multi' => []],
         )->list();
 
-        self::assertSame('POST', $definitions[0]->method);
+        // Only DELETE derives destructive: true, so the hint shows which method was picked.
+        self::assertTrue($definitions[0]->destructive);
     }
 
     #[Test]
@@ -118,7 +118,9 @@ final class ToolCatalogTest extends TestCase
             ['any' => []],
         )->list();
 
-        self::assertSame('GET', $definitions[0]->method);
+        // POST or DELETE as fallback would flip a hint. PUT derives the same hints as GET, so nothing observable separates them.
+        self::assertFalse($definitions[0]->destructive);
+        self::assertTrue($definitions[0]->idempotent);
     }
 
     /**
