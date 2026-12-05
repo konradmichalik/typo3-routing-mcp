@@ -64,7 +64,6 @@ final readonly class ToolCatalog
                     $this->registry->routeNeedsUtf8($routeName),
                 ),
                 routeName: $routeName,
-                method: $method,
                 readOnly: $readOnly,
                 destructive: $this->destructiveHint($readOnly, $toolConfig['destructive'], $method),
                 idempotent: $this->idempotentHint($readOnly, $toolConfig['idempotent'], $method),
