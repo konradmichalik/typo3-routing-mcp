@@ -28,9 +28,9 @@ Generic TYPO3 MCP servers can only talk about content: pages, records, files. Yo
 
 ### Requirements
 
-* TYPO3 13.4 LTS or 14.x
-* PHP 8.2, 8.3, 8.4, 8.5, or 8.6
-* <img src="https://github.com/konradmichalik/typo3-routing/blob/main/Resources/Public/Icons/Extension.png?raw=true" width="16" height="16" alt=""> [`konradmichalik/typo3-routing`](https://github.com/konradmichalik/typo3-routing) installed and configured
+- TYPO3 13.4 LTS or 14.x
+- PHP 8.2, 8.3, 8.4, 8.5, or 8.6
+- <img src="https://github.com/konradmichalik/typo3-routing/blob/main/Resources/Public/Icons/Extension.png?raw=true" width="16" height="16" alt=""> [`konradmichalik/typo3-routing`](https://github.com/konradmichalik/typo3-routing) installed and configured
 
 ### Composer
 
@@ -60,6 +60,12 @@ use KonradMichalik\Typo3RoutingMcp\Attribute\McpTool;
 public function show(int $id): ResponseInterface { /* … */ }
 ```
 
+After a cache flush, `course_show` is an MCP tool on `/_mcp` as soon as `ROUTING_MCP_BEARER_TOKEN` is set. [Connect a client](#connect-a-client) shows the client side.
+
+## ⚡ Usage
+
+### `#[McpTool]` arguments
+
 `#[McpTool]` takes these optional arguments:
 
 | Argument | Default | Description |
@@ -70,16 +76,22 @@ public function show(int $id): ResponseInterface { /* … */ }
 | `destructive` | derived | Overrides `destructiveHint`, which is `true` for `DELETE` routes and `false` otherwise. |
 | `idempotent` | derived | Overrides `idempotentHint`, which is `true` for `GET`, `PUT` and `DELETE` routes and `false` otherwise. |
 
+### Output schema
+
 A route with a [`#[Returns]`](https://github.com/konradmichalik/typo3-routing/blob/main/docs/operating/openapi.md#declaring-a-response-schema) DTO gets an `outputSchema` built from it. Every successful call whose body is a JSON object returns it as `structuredContent` next to the text content. The schema is only set when every declared 2xx response is the same single DTO. Collections get none, because MCP revisions before `2026-07-28` only accept an object schema. Nullable DTO properties also accept `null`.
 
 > [!IMPORTANT]
 > The `outputSchema` is a contract: the MCP SDK validates every successful `structuredContent` against it and turns a mismatching response into a tool error. So the schema is only emitted when every public property of the DTO, including nested DTOs, has a precisely mappable type: `int`, `float`, `bool`, `string`, `mixed`, a backed enum, or another DTO that qualifies itself. The tool gets no `outputSchema` (but still returns `structuredContent`) when a property is untyped, a union or intersection type, `array`, `iterable` or `object`, an Extbase domain object, or a class without public properties such as `DateTimeImmutable`, or when the DTO or a nested one implements `JsonSerializable`.
 
-Then audit what's exposed, via the TYPO3 console:
+### Audit with `routing:mcp:tools`
+
+List what is exposed, via the TYPO3 console:
 
 ```bash
 vendor/bin/typo3 routing:mcp:tools
 ```
+
+### Connect a client
 
 Set a bearer token and point an MCP client at the endpoint. Any client that speaks Streamable HTTP works the same way, just configure the URL and the `Authorization` header:
 
@@ -114,16 +126,16 @@ Or, for clients configured via an `mcp.json`-style file (Cursor, VS Code Copilot
 
 The `initialize` response also carries an `instructions` field describing how to use the exposed tools (read-only vs. mutating, RFC 9457 error content). Most MCP clients surface this to the connecting agent automatically.
 
-### Configuration
+## ⚙️ Configuration
 
 Set these via the extension's TYPO3 Extension Configuration (Admin Tools > Settings > Extension Configuration > `typo3_routing_mcp`):
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `bearerTokenEnvName` | `ROUTING_MCP_BEARER_TOKEN` | Name of the process environment variable holding the expected bearer token. |
-| `endpointPath` | `/_mcp` | Request path the middleware listens on. Change this if `/_mcp` collides with something else in your project. |
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bearerTokenEnvName` | string | `ROUTING_MCP_BEARER_TOKEN` | Name of the process environment variable holding the expected bearer token. |
+| `endpointPath` | string | `/_mcp` | Request path the middleware listens on. Change this if `/_mcp` collides with something else in your project. |
 
-## 🔒 Security and operations
+## 🔒 Security
 
 Read this before exposing routes that change data.
 

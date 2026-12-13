@@ -54,7 +54,7 @@ ddev composer test:functional  # functional tests only
 
 `Tests/Functional/Http/McpEndpointTest` sends real requests to `/_mcp` through the frontend middleware stack with the sitepackage fixture, so SDK bumps that change protocol behaviour fail there. `phpunit.xml` bootstraps `Tests/Unit/UnitTestsBootstrap.php`, which initializes the TYPO3 `Environment` once per process, and registers `konradmichalik/ttt` as PHPUnit extension. `phpunit.functional.xml` does not register it. Functional tests use SQLite unless `typo3DatabaseDriver` is set in the environment. Both PHPUnit configs fail on warnings and risky tests.
 
-CI runs the reusable `tests-typo3` workflow on the PHP and TYPO3 versions in `.github/workflows/tests.yml`, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard.
+CI runs the reusable `tests-typo3` workflow on the PHP and TYPO3 versions in `.github/workflows/tests.yml`, with highest and lowest dependencies. It also runs CGL, a security workflow and OpenSSF Scorecard. `docs-check.yml` runs the shared repo-docs check (check-docs and markdownlint) on pull requests and pushes to `main`.
 
 ## Code style and static analysis
 
