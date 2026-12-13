@@ -13,4 +13,5 @@ jobs:
       contents: read
     with:
       # Tests/Acceptance/Fixtures holds a DDEV-generated README that fails markdownlint.
+      # warn-only also downgrades check-docs; drop it once that fixture is excluded.
       warn-only: true

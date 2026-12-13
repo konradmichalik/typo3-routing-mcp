@@ -60,7 +60,7 @@ use KonradMichalik\Typo3RoutingMcp\Attribute\McpTool;
 public function show(int $id): ResponseInterface { /* … */ }
 ```
 
-After a cache flush, `course_show` is an MCP tool on `/_mcp` as soon as `ROUTING_MCP_BEARER_TOKEN` is set. [Connect a client](#connect-a-client) shows the client side.
+After a cache flush, `course_show` is an MCP tool on the endpoint (`/_mcp` by default) as soon as the bearer token variable is set. [Connect a client](#connect-a-client) shows the client side.
 
 ## ⚡ Usage
 
@@ -68,13 +68,13 @@ After a cache flush, `course_show` is an MCP tool on `/_mcp` as soon as `ROUTING
 
 `#[McpTool]` takes these optional arguments:
 
-| Argument | Default | Description |
-| --- | --- | --- |
-| `name` | route name | Tool name shown to the client. |
-| `description` | route `description` | Tool description shown to the client. |
-| `readOnly` | `false` | Sets `readOnlyHint`. A read-only tool carries no `destructiveHint` or `idempotentHint`. |
-| `destructive` | derived | Overrides `destructiveHint`, which is `true` for `DELETE` routes and `false` otherwise. |
-| `idempotent` | derived | Overrides `idempotentHint`, which is `true` for `GET`, `PUT` and `DELETE` routes and `false` otherwise. |
+| Argument | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `?string` | route name | Tool name shown to the client. |
+| `description` | `?string` | route `description` | Tool description shown to the client. |
+| `readOnly` | `bool` | `false` | Sets `readOnlyHint`. A read-only tool carries no `destructiveHint` or `idempotentHint`. |
+| `destructive` | `?bool` | derived | Overrides `destructiveHint`, which is `true` for `DELETE` routes and `false` otherwise. |
+| `idempotent` | `?bool` | derived | Overrides `idempotentHint`, which is `true` for `GET`, `PUT` and `DELETE` routes and `false` otherwise. |
 
 ### Output schema
 
@@ -93,7 +93,7 @@ vendor/bin/typo3 routing:mcp:tools
 
 ### Connect a client
 
-Set a bearer token and point an MCP client at the endpoint. Any client that speaks Streamable HTTP works the same way, just configure the URL and the `Authorization` header:
+Set the bearer token in the environment of the PHP process that serves TYPO3 (for example `.env` or the PHP-FPM pool; an `export` in your own shell does not reach it) and point an MCP client at the endpoint. Any client that speaks Streamable HTTP works the same way, just configure the URL and the `Authorization` header:
 
 ```bash
 export ROUTING_MCP_BEARER_TOKEN=<a-long-random-secret>
