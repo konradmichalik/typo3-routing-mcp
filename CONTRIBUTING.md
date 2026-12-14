@@ -108,4 +108,6 @@ After completing your work, **open a pull request** and provide a description of
 
 All mentioned code quality tools will run automatically on every pull request. For more details, see the relevant [workflows][1].
 
+When behaviour changes, update the affected documentation in the same pull request.
+
 [1]: .github/workflows
