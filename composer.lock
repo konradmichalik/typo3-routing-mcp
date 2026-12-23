@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b44bff5efadb10d57abd08b241150909",
+    "content-hash": "f0d5ebbe96386057f2140a3b7189da9a",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1211,16 +1211,16 @@
         },
         {
             "name": "konradmichalik/typo3-routing",
-            "version": "1.6.2",
+            "version": "1.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/konradmichalik/typo3-routing.git",
-                "reference": "24ae06174440ec93409c1e56dd114a551eaeab6a"
+                "reference": "5d6733301a7300504816873295a0118000a630f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/konradmichalik/typo3-routing/zipball/24ae06174440ec93409c1e56dd114a551eaeab6a",
-                "reference": "24ae06174440ec93409c1e56dd114a551eaeab6a",
+                "url": "https://api.github.com/repos/konradmichalik/typo3-routing/zipball/5d6733301a7300504816873295a0118000a630f6",
+                "reference": "5d6733301a7300504816873295a0118000a630f6",
                 "shasum": ""
             },
             "require": {
@@ -1257,7 +1257,7 @@
                     "Package": {
                         "providesPackages": []
                     },
-                    "version": "1.6.1",
+                    "version": "1.7.0",
                     "web-dir": "public",
                     "extension-key": "typo3_routing",
                     "cms-package-dir": "{$vendor-dir}/typo3/cms"
@@ -1282,10 +1282,10 @@
             "description": "Routing - Register frontend endpoints via PHP attributes on controller methods, as an attribute-based alternative to the missing frontend counterpart of AjaxRoutes.php.",
             "support": {
                 "issues": "https://github.com/konradmichalik/typo3-routing/issues",
-                "source": "https://github.com/konradmichalik/typo3-routing/tree/1.6.2"
+                "source": "https://github.com/konradmichalik/typo3-routing/tree/1.7.0"
             },
-            "time": "2026-12-17T11:21:19+00:00",
-            "published-time": "2026-12-17T11:21:46+00:00"
+            "time": "2026-12-22T13:52:46+00:00",
+            "published-time": "2026-12-22T13:55:53+00:00"
         },
         {
             "name": "lolli42/finediff",
